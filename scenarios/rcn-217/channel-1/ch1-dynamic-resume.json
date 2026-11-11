@@ -1,0 +1,296 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "ch1-dynamic-resume",
+  "description": "With CV28 bit 2 set, channel 1 carries the address for the first own packets and then stops; after a temporary assign to another address it resumes at that address. CV28 is read first, the bit set by a bit write, and the byte written back at the end.",
+  "feature": "ch1",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set, so the address change can be made by a temporary LOGON_ASSIGN; the decoder profile's long_address must be free. CV28 is read twice and captured, bit 2 is set by a POM bit write, and the captured byte is written back by always steps, whatever happened. One vehicle decoder on the track. The station's own refresh packets to the run address count as own packets, which only brings the stop sooner. RCN-217 5.2.1 also has channel 1 resume after more than 5 s without a packet to the decoder; the harness cannot leave the decoder unaddressed that long (its refresh keeps running and a step sends at most 15 copies), so that half is not here. The decoder profile's cv28_bit2 fact describes the decoder outside this scenario; empty-address relies on it being false. After the bit write CV28 is read back: with bit 2 still clear the decoder does not support dynamic channel 1, which the standard allows, and the stop and resume steps are not run rather than failed.",
+  "steps": [
+    {
+      "id": "ch1-dynamic-resume-01",
+      "name": "read CV28: its value before",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "capture": "cv:C28",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV28",
+          "item": "bit 2: dynamic channel 1 use"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV28 optional (type O). On a decoder without it the scenario stops here and nothing is written."
+    },
+    {
+      "id": "ch1-dynamic-resume-02",
+      "name": "read CV28 again: the same value",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "capture": "cv:C28",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV28 optional (type O). On a decoder without it the scenario stops here and nothing is written."
+    },
+    {
+      "id": "ch1-dynamic-resume-03",
+      "name": "bit write CV28 bit 2 = 1: answered",
+      "send": {
+        "packet": "$A E8 1B FA",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2",
+          "item": "POM bit write, KK = 10, data 1111-DBBB with D the value and BBB the bit"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.3",
+          "item": "a bit write answered with the whole new byte"
+        }
+      ],
+      "level": "mandatory",
+      "note": "The reply carries the whole byte; whether bit 2 took is checked in step 12, as optional, since a decoder may leave the bit clear."
+    },
+    {
+      "id": "ch1-dynamic-resume-12",
+      "name": "read CV28 back: bit 2 set",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*",
+        "compare": {
+          "what": "pom",
+          "op": "bits_set",
+          "value": "04"
+        }
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV28",
+          "item": "bit 2: dynamic channel 1 use; a decoder does not let a bit it does not support be set"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional",
+      "note": "Dynamic channel 1 is optional (RCN-217 5.2.1): a decoder that leaves the bit clear does not support it, and the steps that need the bit are then not run."
+    },
+    {
+      "id": "ch1-dynamic-resume-04",
+      "name": "eight speed packets: the first eight own cutouts, whatever channel 1 holds",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 8
+      },
+      "expect": {
+        "ch1": "{DG}*",
+        "match": "all"
+      },
+      "cutout_window": 8,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.1",
+          "item": "with CV28 bit 2 set, channel 1 stops after the decoder has received its own address eight times, counted from a restart, an address change or 5 s unaddressed"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Takes the first eight own cutouts whatever channel 1 holds, so that the next step's window starts after them."
+    },
+    {
+      "id": "ch1-dynamic-resume-05",
+      "name": "four more speed packets: channel 1 silent after eight own packets",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 4
+      },
+      "expect": {
+        "ch1": "",
+        "match": "all"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.1",
+          "item": "channel 1 stops after eight packets to the decoder's own address"
+        }
+      ],
+      "level": "mandatory",
+      "needs": "read CV28 back: bit 2 set"
+    },
+    {
+      "id": "ch1-dynamic-resume-06",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW answered with ID15 in the next cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "ch1-dynamic-resume-07",
+      "name": "LOGON_ASSIGN temporary to the long address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $LAT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "LOGON_ASSIGN with mode 11: the active address changes"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "ch1-dynamic-resume-08",
+      "name": "speed packets to the long address: channel 1 resumes with the new address",
+      "send": {
+        "packet": "$L $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$LADR1}|{SYM:2,$LADR2}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.1",
+          "item": "channel 1 resumes after an address change"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "channel 1 carries the active address"
+        }
+      ],
+      "level": "advisory",
+      "needs": "read CV28 back: bit 2 set",
+      "note": "Advisory, U-32: 5.2.1 resumes channel 1 after an address change (\"Adressänderung\"). A temporary LOGON_ASSIGN changes the active address and no CV (RCN-218 3.6); whether it counts is not stated."
+    },
+    {
+      "id": "ch1-dynamic-resume-09",
+      "name": "LOGON_ASSIGN temporary back to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "LOGON_ASSIGN answered with ID13"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "ch1-dynamic-resume-10",
+      "name": "write CV28 back to its original value: answered with it",
+      "send": {
+        "packet": "$A EC 1B $C28",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C28}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "POM write answered with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "ch1-dynamic-resume-11",
+      "name": "read CV28 back: the original value",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C28}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

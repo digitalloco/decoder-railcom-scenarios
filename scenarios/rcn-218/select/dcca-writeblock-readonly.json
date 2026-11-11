@@ -1,0 +1,81 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-writeblock-readonly",
+  "description": "A SELECT WriteBlock to data space 6, the product information, which is read-only: the decoder should refuse it with eight NACKs. No data is sent after it.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. Nothing can be written: no SET_DATA follows, and space 6 is read-only by definition (RCN-218 5.8).",
+  "steps": [
+    {
+      "id": "dcca-writeblock-readonly-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-writeblock-readonly-02",
+      "name": "SELECT WriteBlock space 6, one byte: eight NACKs",
+      "send": {
+        "packet": "FE D$MH $ML $UID FC 06 00 01 $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "{NACK}{8}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.3",
+          "item": "a space that is unknown, write-protected or not writable at all is answered with eight NACKs"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5.8",
+          "item": "data space 6 is read-only"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: a decoder that offers no WriteBlock at all (ShortInfo byte 3 bit 2 clear) has no stated reply to the sub-command; eight NACKs is the consistent one, and eight ACKs would be a fault only if a write then succeeded, which this scenario does not try. (U-34)"
+    },
+    {
+      "id": "dcca-writeblock-readonly-03",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

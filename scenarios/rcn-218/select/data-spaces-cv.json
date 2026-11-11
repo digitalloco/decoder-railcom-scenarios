@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "data-spaces-cv",
+  "description": "The DCC-A data spaces 0, 1 and 2 read through their CV mirror, the pages CV31 = 2, CV32 = space number, with XPOM: the slow fallback of RCN-218 6.2 for a decoder that offers neither ReadBlock nor XDCC.",
+  "feature": "xpom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Read only, no CV written and no DCC-A packet sent. Space 0 (extended capabilities) byte 0 mirrors ShortInfo byte 3, space 1 is the availability bit field, space 2 is ShortGUI with the name in bytes 0 to 7. The bytes are recorded in the vectors; nothing is compared with a DCC-A reply here.",
+  "steps": [
+    {
+      "id": "data-spaces-cv-01",
+      "name": "XPOM read space 0 bytes 0 to 3, SS = 0: four bytes or ACK then NACK",
+      "send": {
+        "packet": "$A E4 02 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,*}{CODE}{4}{DG}*|{ACK}+{NACK}+"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5",
+          "item": "every data space is reachable as a CV page under CV31 = 2"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "6.2",
+          "item": "fallback 2: data spaces 0 to 7 read by POM or XPOM through CV31 = 2, CV32 = 0 to 7"
+        },
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "CV31 = 2, CV32 = 0 to 7: the RCN-218 data spaces; 3 reserved"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional: XPOM is optional and so is the page. A decoder without the page should answer ACK then NACK (RCN-217 2.5), which also passes; silence is ABSENT."
+    },
+    {
+      "id": "data-spaces-cv-02",
+      "name": "XPOM read space 1 bytes 0 to 3, SS = 1: four bytes or ACK then NACK",
+      "send": {
+        "packet": "$A E5 02 01 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:9,*}{CODE}{4}{DG}*|{ACK}+{NACK}+"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5.3",
+          "item": "space 1, SpaceInfo: bit field of the data spaces available"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "6.2",
+          "item": "fallback 2: data spaces read through CV31 = 2"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "data-spaces-cv-03",
+      "name": "XPOM read space 2 bytes 0 to 3, SS = 2: the start of the name, or ACK then NACK",
+      "send": {
+        "packet": "$A E6 02 02 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:10,*}{CODE}{4}{DG}*|{ACK}+{NACK}+"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5.4",
+          "item": "space 2, ShortGUI: bytes 0 to 7 the user's name for the decoder, UTF-8"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "6.2",
+          "item": "fallback 2: data spaces read through CV31 = 2"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

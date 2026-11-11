@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-on-id12",
+  "description": "Tentative, U-15: \"POM on ID 12\", which the 2026 editions of RCN-211 and RCN-225 name without RCN-217 saying what it is. Whether the capability page claims it, and whether a POM read is answered with ID 0 or with an ID 12 datagram.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "Reads page 254 byte 17 by XPOM, then CV8 by POM twice, once per reading. Nothing is written. A decoder without XPOM gives no reading on the page; the two POM reads stand on their own.",
+  "steps": [
+    {
+      "id": "pom-on-id12-01",
+      "name": "XPOM read page 254 byte 17: bit 1, POM on ID 12",
+      "send": {
+        "packet": "$A E4 00 FE 11",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,*}{CODE}{4}{DG}*",
+        "compare": {
+          "what": "xpom0",
+          "op": "bits_set",
+          "value": "02"
+        }
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "page CV31 = 0, CV32 = 254, byte 17 bit 1: support of POM on ID 12"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-15",
+        "pass": "C: the capability page claims POM on ID 12"
+      },
+      "note": "Page byte n is CV257+n, so byte 17 is CV274, XPOM low address byte 0x11; the first of the four bytes returned is byte 17."
+    },
+    {
+      "id": "pom-on-id12-02",
+      "name": "POM read CV8: answered with ID 0",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-15",
+        "pass": "A: a POM read is answered with ID 0"
+      }
+    },
+    {
+      "id": "pom-on-id12-03",
+      "name": "POM read CV8 again: answered with a 36-bit ID 12 datagram",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:12,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-211 2026-07-27",
+          "clause": "5.3",
+          "item": "bit 5: RailCom ID 12 on normal POM commands"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-15",
+        "pass": "B: a POM read is answered with an ID 12 datagram, CV address and value"
+      }
+    }
+  ]
+}

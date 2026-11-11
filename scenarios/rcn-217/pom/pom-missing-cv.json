@@ -1,0 +1,53 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-missing-cv",
+  "description": "A POM read of a CV the decoder does not have: the first answer is not NACK, and the answer may be ACK then NACK.",
+  "feature": "pom",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The decoder profile's missing_cv must be a CV this decoder does not have.",
+  "steps": [
+    {
+      "id": "pom-missing-cv-01",
+      "name": "read the missing CV: the first answer is not NACK",
+      "send": {
+        "packet": "$A $XRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "(?!{NACK}).*"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "2.5",
+          "item": "a NACK must not be the first answer to a POM command"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-missing-cv-02",
+      "name": "read the missing CV again: ACK then NACK",
+      "send": {
+        "packet": "$A $XRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{ACK}+{NACK}+"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "2.5",
+          "item": "with POM a NACK can also mark a CV that does not exist; ACK and NACK should come together in one channel 2"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional: for a read the NACK is a \"can\" (2.5, Table 2); only its place beside the ACK is a \"should\". Within 20 cutouts, as 5.1.1 allows 2 s for the SUSI range 897 to 1024."
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "ch1-id3-info",
+  "description": "Whether the decoder sends ID 3 (Info1) in channel 1 after a speed packet, recorded against its CV28 bit 3 setting: ID 3 in channel 1 is allowed only when that bit permits it.",
+  "feature": "ch1",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Read only. CV28 is read first and captured, so the results and vectors record the bit 3 setting the decoder had during the run. RCN-217 5.2.2 allows ID 3 in channel 1 only with CV28 bit 3 set; with the bit clear the channel carries ADR1 and ADR2 only. The last step is optional because RCN-217 does not require ID 3: ABSENT records that ID 3 was not seen. A PASS with CV28 bit 3 clear in the captured value is a deviation to read off the results by hand; a pattern cannot be made to depend on a captured value.",
+  "steps": [
+    {
+      "id": "ch1-id3-info-01",
+      "name": "read CV28: the RailCom configuration, captured",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "capture": "cv:C28",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV28",
+          "item": "RailCom configuration; bit 3 = Info1 (ID 3) in channel 1"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional: RCN-225 marks CV28 optional (type O)."
+    },
+    {
+      "id": "ch1-id3-info-02",
+      "name": "read CV28 again: the same value",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "capture": "cv:C28",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional: RCN-225 marks CV28 optional (type O)."
+    },
+    {
+      "id": "ch1-id3-info-03",
+      "name": "speed packets: ID 3 in channel 1 within twenty cutouts",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:3,*}"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.2",
+          "item": "with CV28 bit 3 set the channel 1 cycle is ADR1, ADR2, ID 3"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.2, Table 5",
+          "item": "ID 3, Info1, in channel 1"
+        }
+      ],
+      "level": "optional",
+      "note": "ABSENT: no ID 3, which is right with CV28 bit 3 clear. PASS: ID 3 seen; compare with the captured CV28."
+    }
+  ]
+}

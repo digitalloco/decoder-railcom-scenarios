@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "idle-silent",
+  "description": "The idle packet: no decoder may answer it, on either channel.",
+  "feature": "silence",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "A vehicle decoder on the track; any CV28 setting. The station sends idle packets of its own too, and their cutouts count, which is right: the rule is the same for every idle packet.",
+  "steps": [
+    {
+      "id": "idle-silent-01",
+      "name": "idle packet: no reply on either channel",
+      "send": {
+        "packet": "FF 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3",
+          "item": "decoders send no reply to the idle packet"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

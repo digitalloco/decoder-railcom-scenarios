@@ -1,0 +1,264 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "xpom-write-benign",
+  "description": "XPOM byte write and bit write on the benign CV, each answered with the four CV values after the write; one copy of an XPOM write changes nothing. The original is read by POM first and always written back.",
+  "feature": "xpom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The decoder profile's benign_cv must accept any value from 0 to 255 and its value must change nothing the decoder does, and it must lie in CVs 1 to 1024 so that $BX, its 24-bit XPOM address, is on a page CV31 = 0. XPOM is optional, so the XPOM steps are optional and a decoder without it shows ABSENT; the single-copy check reads back by POM, which every decoder answers, so it holds for both. The values written are 0x55, then bit 0 cleared, then 0xA5 as the single copy; if the CV already holds 0xA5 that check proves nothing. The original is always written back, by XPOM and then by POM.",
+  "steps": [
+    {
+      "id": "xpom-write-benign-01",
+      "name": "read the benign CV by POM: its original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory",
+      "feature": "pom"
+    },
+    {
+      "id": "xpom-write-benign-02",
+      "name": "read the benign CV again: the same value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory",
+      "feature": "pom"
+    },
+    {
+      "id": "xpom-write-benign-03",
+      "name": "XPOM byte write 0x55, sequence 0: ID 8 with 0x55 and the next three CVs",
+      "send": {
+        "packet": "$A EC $BX 55",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,55}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6.2",
+          "item": "XPOM write answered with the four values after the write, ID by sequence number, perhaps later"
+        },
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "KK = 11 writes the selected CV and up to three following ones; the four values are reported by RailCom"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xpom-write-benign-04",
+      "name": "XPOM read, sequence 1: ID 9 with 0x55",
+      "send": {
+        "packet": "$A E5 $BX",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:9,55}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6.1",
+          "item": "an XPOM read is answered with the four CV values in the datagram ID of its sequence number"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xpom-write-benign-05",
+      "name": "XPOM bit write, clear bit 0, sequence 0: ID 8 with 0x54",
+      "send": {
+        "packet": "$A E8 $BX F0",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,54}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6.3",
+          "item": "an XPOM bit write is answered like a byte write, with the four CV values after the write"
+        },
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "KK = 10: the fifth byte is 1111-DBBB, D the bit value, BBB the bit"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xpom-write-benign-06",
+      "name": "XPOM read, sequence 1: ID 9 with 0x54",
+      "send": {
+        "packet": "$A E5 $BX",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:9,54}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6.1",
+          "item": "an XPOM read is answered with the four CV values in the datagram ID of its sequence number"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xpom-write-benign-07",
+      "name": "one copy of XPOM byte write 0xA5, sequence 1: not answered with 0xA5",
+      "send": {
+        "packet": "$A ED $BX A5",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:9,A5}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 5,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "the decoder may accept an XPOM write only when it was sent twice back to back"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "the reply to an XPOM write comes only after the write itself"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: no reply is defined for a single copy that is not acted on; silence, ACK or a later datagram for an earlier command all pass. ID 9 with 0xA5 would show the copy was written. The POM read in the next step is the proof. Sequence 1, so that the restore write below, sequence 0, cannot be taken for a repeat of this copy (U-33)."
+    },
+    {
+      "id": "xpom-write-benign-08",
+      "name": "read back by POM: not 0xA5",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,!A5}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "the decoder may accept an XPOM write only when it was sent twice back to back"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Holds for a decoder without XPOM too: it still holds the original, which is not 0xA5."
+    },
+    {
+      "id": "xpom-write-benign-09",
+      "name": "XPOM write the original value back: ID 8 with it",
+      "send": {
+        "packet": "$A EC $BX $V",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,$V}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6.2",
+          "item": "an XPOM byte write is answered with the four CV values as after the write"
+        }
+      ],
+      "level": "optional",
+      "always": true
+    },
+    {
+      "id": "xpom-write-benign-10",
+      "name": "POM write the original value back: answered with it",
+      "send": {
+        "packet": "$A $BWR $V",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true,
+      "feature": "pom"
+    },
+    {
+      "id": "xpom-write-benign-11",
+      "name": "read back by POM: the original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory",
+      "always": true,
+      "feature": "pom"
+    }
+  ]
+}

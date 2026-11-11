@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "xpom-queue",
+  "description": "Four XPOM reads with sequence numbers 0 to 3 in turn, each answered with the ID of its own sequence number within three cutouts, before the next is sent: the decoder serves distinct sequence numbers in order.",
+  "feature": "xpom",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "XPOM is optional (RCN-217 Table 6), so every step is optional and nothing here can fail a run. Read only. RCN-217 5.6 makes the decoder keep a queue of four XPOM commands, serve them in order, and answer the first no later than the cutout of the third command. The harness cannot test that queue: a step sends one packet and the station's refresh packets fall between steps, and a reply landing in one of those cutouts is not seen by the step that follows. So each read here waits for its own reply, which tests that four distinct sequence numbers are answered in order with the right ID, not that four can be outstanding at once. The window of three covers the decoder that answers in the cutout of the next packet to its address. Sequence numbers start at 0 after power-up; the first step's result can depend on the decoder's earlier XPOM traffic.",
+  "steps": [
+    {
+      "id": "xpom-queue-01",
+      "name": "XPOM read CV1 to CV4, SS = 0: reply ID 8",
+      "send": {
+        "packet": "$A E4 00 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "XPOM read, KK = 01, 24-bit CV address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "a queue for four XPOM commands, processed in order"
+        }
+      ],
+      "level": "optional",
+      "note": "RCN-217 5.6 sets the deadline by commands, not cutouts: the reply to the first XPOM read comes no later than the cutout of the third. With one read sent the text gives no limit; the window of three cutouts is this scenario's choice."
+    },
+    {
+      "id": "xpom-queue-02",
+      "name": "XPOM read CV5 to CV8, SS = 1: reply ID 9",
+      "send": {
+        "packet": "$A E5 00 00 04",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:9,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "a queue for four XPOM commands, processed in order"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xpom-queue-03",
+      "name": "XPOM read CV9 to CV12, SS = 2: reply ID 10",
+      "send": {
+        "packet": "$A E6 00 00 08",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:10,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "a queue for four XPOM commands, processed in order"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xpom-queue-04",
+      "name": "XPOM read CV13 to CV16, SS = 3: reply ID 11",
+      "send": {
+        "packet": "$A E7 00 00 0C",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:11,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6.1",
+          "item": "36-bit reply, ID 11 for SS = 11, four CV values"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

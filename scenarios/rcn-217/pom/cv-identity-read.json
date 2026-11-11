@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "cv-identity-read",
+  "description": "POM reads of CV12 and CV28, so that every run records the decoder's power-source setting and its RailCom configuration beside the version and maker that pom-read reads.",
+  "feature": "pom",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Read only; the values are the point. CV28 says which RailCom options the decoder had on during the run (channel 1 use, ID 3, logon at long address 0, automatic logon) and CV12 which power source it is set for; both change how other scenarios read. There is no profile record in the harness: the results file and the vectors are the record, one line per read. The steps are optional because neither CV need exist on every decoder; a missing CV answers as pom-missing-cv describes.",
+  "steps": [
+    {
+      "id": "cv-identity-read-01",
+      "name": "read CV12: permitted operating modes",
+      "send": {
+        "packet": "$A E4 0B 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV12",
+          "item": "permitted operating modes (Zulässige Betriebsarten)"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "cv-identity-read-02",
+      "name": "read CV28: RailCom configuration",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV28",
+          "item": "RailCom configuration bits"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

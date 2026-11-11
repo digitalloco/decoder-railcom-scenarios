@@ -1,0 +1,226 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "instruction-coverage",
+  "description": "Instructions other than the speed and function-group packets the other scenarios use: the decoder acknowledgement request, a 14/28-step speed packet, the speed-direction-functions packet, the function groups F29 to F68 and a long-form binary state. Each must put the address in channel 1 and an acknowledgement in channel 2.",
+  "feature": "ch2",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false
+  },
+  "notes": "The 14/28-step and the speed-direction-functions packets carry speed 0, so the loco stops until the station's next refresh; F0 to F7 and F29 to F68 are switched off, which may turn off the lights. Binary state 157 (C0 1D 01: 1 x 128 + 29) is used for the long form because RCN-212 2.3.6 reserves the long form for states above 127. CV28 bits 0 and 1 set (both channels on) and bit 2 clear (no dynamic channel 1 use); the decoder profile must state cv28_bit2.",
+  "steps": [
+    {
+      "id": "instruction-coverage-01",
+      "name": "decoder acknowledgement request: address in channel 1, channel 2 answered",
+      "send": {
+        "packet": "$A 0F",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.5.5",
+          "item": "0000-1111: a RailCom ACK or another channel 2 message is expected"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always answer in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "instruction-coverage-02",
+      "name": "14/28-step speed packet, forward, stop: channel 2 answered",
+      "send": {
+        "packet": "$A 60",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.2.1",
+          "item": "basic speed and direction packet 01RG-GGGG"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "every operating instruction but CV access and broadcast is answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "instruction-coverage-03",
+      "name": "speed, direction and functions packet (SDF), stop, F0 to F7 off: channel 2 answered",
+      "send": {
+        "packet": "$A 3C 80 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.3.7",
+          "item": "0011-1100 RGGG-GGGG DDDD-DDDD: speed, direction and F0 to F7"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "every operating instruction but CV access and broadcast is answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory",
+      "note": "A decoder that does not support the SDF packet must still acknowledge receipt (RCN-217 3.1: receipt, not execution); ID13 capability bit 19 says whether it supports it."
+    },
+    {
+      "id": "instruction-coverage-04",
+      "name": "function group F29 to F36 off: channel 2 answered",
+      "send": {
+        "packet": "$A D8 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "1101-1000 function control F29 to F36; answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "instruction-coverage-05",
+      "name": "function group F37 to F44 off: channel 2 answered",
+      "send": {
+        "packet": "$A D9 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "1101-1001 function control F37 to F44; answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "instruction-coverage-06",
+      "name": "function group F45 to F52 off: channel 2 answered",
+      "send": {
+        "packet": "$A DA 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "1101-1010 function control F45 to F52; answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "instruction-coverage-07",
+      "name": "function group F53 to F60 off: channel 2 answered",
+      "send": {
+        "packet": "$A DB 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "1101-1011 function control F53 to F60; answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "instruction-coverage-08",
+      "name": "function group F61 to F68 off: channel 2 answered",
+      "send": {
+        "packet": "$A DC 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "1101-1100 function control F61 to F68; answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "instruction-coverage-09",
+      "name": "long-form binary state 157 off: channel 2 answered",
+      "send": {
+        "packet": "$A C0 1D 01",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.3.6",
+          "item": "1100-0000 DLLL-LLLL HHHH-HHHH: binary state control, long form"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "every operating instruction but CV access and broadcast is answered with ACK or another channel 2 message"
+        }
+      ],
+      "level": "mandatory",
+      "note": "ID13 capability bit 18 says whether the decoder supports the long form; receipt must be acknowledged either way."
+    }
+  ]
+}

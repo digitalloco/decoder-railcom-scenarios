@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "xf1-location",
+  "description": "XF1 off, the request for location: an 18-bit ID 3 in channel 2 from a decoder that offers it.",
+  "feature": "location",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Location by the decoder is optional (RCN-217 Table 6); ID13 capability bit 10 says whether it is offered.",
+  "steps": [
+    {
+      "id": "xf1-location-01",
+      "name": "XF1 off: ID 3 location in channel 2",
+      "send": {
+        "packet": "$A DD 01",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:3,*}{CODE}{DG}*"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.3.1",
+          "item": "XF1 off is answered with ID 3 and the location, 18 bits"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "Table 6",
+          "item": "ID 3 in channel 2 is 18 bits"
+        }
+      ],
+      "level": "optional",
+      "note": "A 12-bit ID 3 here is an older form the invariant checker reports as a datagram cut short."
+    }
+  ]
+}

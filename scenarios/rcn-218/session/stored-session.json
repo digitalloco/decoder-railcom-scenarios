@@ -1,0 +1,135 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "stored-session",
+  "description": "Tentative, U-06: which option of RCN-218 7.1 a decoder takes after a power break with station and session unchanged. 7.1 says a decoder that recognises the station and finds the session unchanged \"can\" continue at its DCC-A address, so both replies are allowed. After a 4 s power cut the same LOGON_ENABLE is sent. Reading A: silence, the decoder continues. Reading B: ID15, the decoder logs on again.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID and assigns the run address, then cuts the track power for 4 s, longer than the 3 s 7.1 names, so the decoder has restarted, and waits until the decoder answers a speed packet again before the LOGON_ENABLE. The loco stops for the cut. Nothing is written; the closing LOGON_ASSIGN leaves the decoder at its run address either way. CV28 bits 0 and 1 set (both channels on).",
+  "steps": [
+    {
+      "id": "stored-session-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "stored-session-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "stored-session-03",
+      "name": "after a 4 s power cut, a speed packet: the decoder is up again, address in channel 1",
+      "power_cut_ms": 4000,
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}"
+      },
+      "cutout_window": 400,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "the active address in channel 1"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a restart after 3 s or more off the track"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: a decoder that restarts on a DCC-A layout must wait for a LOGON_ENABLE (RCN-218 7.1, 3.6), and no clause says whether it sends an address in channel 1 while it waits. Whether the decoder takes the layout for a DCC-A layout depends on the station's packet signature of RCN-218 1.3, which a scenario does not control. The decoder takes a while to start after power returns (one was silent for more than 60 cutouts after a 4 s cut), so the step waits for the address; the loco restarts here."
+    },
+    {
+      "id": "stored-session-04",
+      "name": "LOGON_ENABLE NOW with the same station and session after the cut: ID15 or silence",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "same station and session: the decoder can carry on with the DCC-A address it knows"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder stores station ID and session to recognise a change of either"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-06",
+        "pass": "B: after a power break the decoder logs on again although station and session are unchanged",
+        "miss": "A: the decoder continues silently at its DCC-A address, as 7.1 allows"
+      }
+    },
+    {
+      "id": "stored-session-05",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

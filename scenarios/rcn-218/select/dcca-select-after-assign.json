@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-select-after-assign",
+  "description": "A SELECT Read ShortInfo to a decoder already assigned an address is answered with ShortInfo.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state.",
+  "steps": [
+    {
+      "id": "dcca-select-after-assign-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-select-after-assign-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-select-after-assign-03",
+      "name": "SELECT Read ShortInfo after the assign: ShortInfo",
+      "send": {
+        "packet": "FE D$MH $ML $UID FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:8,*}|{SYM:9,*}|{SYM:10,*}|{SYM:11,*}|{SYM:12,*}|{SYM:13,*}|{SYM:14,*}|{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.1",
+          "item": "the decoder answers SELECT Read ShortInfo in the following cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-218 does not say whether an assigned decoder still answers SELECT, though nothing in 3.3 limits it to the logon phase. (U-36)"
+    }
+  ]
+}

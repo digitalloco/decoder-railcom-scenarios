@@ -1,0 +1,143 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "xpom-read",
+  "description": "XPOM read of four CVs with each sequence number in turn: a 36-bit reply with ID 8 to 11 carrying the four values, and the first read resent with the same sequence number as the standard asks when no reply comes.",
+  "feature": "xpom",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "XPOM is optional (RCN-217 Table 6), so every step is optional. Read only. RCN-217 5.6 has the decoder queue a command once per sequence number and the station resend the last command with the same sequence number when no reply comes, so a single send is not the whole test. The first step's result can depend on the decoder's earlier XPOM traffic: to see its behaviour from power-up, switch the track off and on before the run.",
+  "steps": [
+    {
+      "id": "xpom-read-01",
+      "name": "XPOM read CV1 to CV4, SS = 0, first send: reply ID 8",
+      "send": {
+        "packet": "$A E4 00 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "XPOM read, KK = 01, 24-bit CV address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6.1",
+          "item": "36-bit reply, ID 8 for SS = 00, four CV values"
+        }
+      ],
+      "level": "optional",
+      "note": "The first XPOM command of the run. {DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    },
+    {
+      "id": "xpom-read-02",
+      "name": "XPOM read CV1 to CV4, SS = 0, resent: reply ID 8",
+      "send": {
+        "packet": "$A E4 00 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "four-command queue; a repeat with the same SS is queued once"
+        }
+      ],
+      "level": "optional",
+      "note": "The resend the standard asks of the station when no reply came. RCN-217 5.6 also says the reply datagram completes the operation and releases its queue entry, which reads as: after a reply to the first send, the same command again is queued anew and should be answered too. After no reply, an answer here shows the decoder took the resend. {DG} matches the datagrams around it whole, so the ID is not found inside another datagram. (U-33)"
+    },
+    {
+      "id": "xpom-read-03",
+      "name": "XPOM read CV5 to CV8, SS = 1: reply ID 9",
+      "send": {
+        "packet": "$A E5 00 00 04",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:9,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "ID 9 for SS = 01"
+        }
+      ],
+      "level": "optional",
+      "note": "{DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    },
+    {
+      "id": "xpom-read-04",
+      "name": "XPOM read CV1 to CV4, SS = 2: reply ID 10",
+      "send": {
+        "packet": "$A E6 00 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:10,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "ID 10 for SS = 10"
+        }
+      ],
+      "level": "optional",
+      "note": "{DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    },
+    {
+      "id": "xpom-read-05",
+      "name": "XPOM read CV5 to CV8, SS = 3: reply ID 11",
+      "send": {
+        "packet": "$A E7 00 00 04",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:11,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "ID 11 for SS = 11"
+        }
+      ],
+      "level": "optional",
+      "note": "{DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    },
+    {
+      "id": "xpom-read-06",
+      "name": "XPOM read CV5 to CV8, SS = 0 again: reply ID 8",
+      "send": {
+        "packet": "$A E4 00 00 04",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.6",
+          "item": "ID 8 for SS = 00"
+        }
+      ],
+      "level": "optional",
+      "note": "SS wraps back to 0 with a different CV range, so it is a new command, not a repeat. {DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    }
+  ]
+}

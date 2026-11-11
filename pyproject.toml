@@ -1,0 +1,43 @@
+[project]
+name = "decoder-railcom-scenarios"
+version = "0.1.0"
+description = "Request/response scenarios for real DCC decoders' RailCom replies"
+requires-python = ">=3.12"
+# The harness code is MIT; scenarios and docs are CC BY 4.0 (see LICENCE).
+license = "MIT"
+license-files = ["LICENCE"]
+# pyserial finds the KLUG by its USB id and talks to it on Linux,
+# macOS and Windows; nothing else outside the standard library.
+dependencies = ["pyserial==3.5"]
+
+[project.optional-dependencies]
+dev = ["ruff", "mypy", "pytest", "types-pyserial"]
+
+[project.scripts]
+decoder-railcom = "decoder_railcom.runner:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+# Defaults (E4, E7, E9, F), import sorting, and the rule groups that
+# find mistakes rather than style: bugbear, simplify, performance,
+# ruff's own, pie, return, pylint errors and warnings, pyupgrade.
+extend-select = ["I", "B", "SIM", "PERF", "RUF", "PIE", "RET", "PLE", "PLW", "UP"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

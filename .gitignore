@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+.DS_Store
+# Run output: results name real decoders, so they are not committed.
+runs/
+
+# Local configuration: copy decoder-railcom.example.toml
+decoder-railcom.toml
+
+
+# Built by make pdf; not committed while the documents are a draft.
+docs/*.pdf

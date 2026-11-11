@@ -1,0 +1,152 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "session-wrap",
+  "description": "Tentative, U-20: the session rules at the edges. RCN-218 7.1 covers a rise of 1 and a change of more than 1, not a wrap from 0xFF to 0x00 nor a fall of 1. Logged on at session 0xFF, the decoder sees LOGON_ENABLE with session 0x00, then 0xFE.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The station ID is fresh for the scenario, so the first LOGON_ENABLE at session 0xFF draws a logon whatever the decoder stored. The fall of 1 is clean only if the wrap drew no logon: a decoder that logged on at 0x00 sees 0xFE as a change of 2, which 7.1 settles. Nothing is written; each LOGON_ENABLE is followed by a LOGON_ASSIGN so that the decoder is at its run address.",
+  "steps": [
+    {
+      "id": "session-wrap-01",
+      "name": "LOGON_ENABLE NOW at session 0xFF: ID15",
+      "send": {
+        "packet": "FE FF $ZID FF",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "session-wrap-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "session-wrap-03",
+      "name": "LOGON_ENABLE NOW at session 0x00, the wrap: ID15 or silence",
+      "send": {
+        "packet": "FE FF $ZID 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a session ID changed by more than 1 forces a new logon; a rise of 1 without a power break does not"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-20",
+        "pass": "B: 0xFF to 0x00 is a change of more than 1, the decoder logs on again",
+        "miss": "A: 0xFF to 0x00 is a rise of 1 without a power break, the decoder stays silent"
+      }
+    },
+    {
+      "id": "session-wrap-04",
+      "name": "LOGON_ASSIGN after the wrap: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "session-wrap-05",
+      "name": "LOGON_ENABLE NOW at session 0xFE, a fall of 1: ID15 or silence",
+      "send": {
+        "packet": "FE FF $ZID FE",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "session change by more than 1 forces a logon; a rise of 1 does not; a fall is not covered"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-20",
+        "pass": "C: a fall of 1 makes the decoder log on again",
+        "miss": "D: a fall of 1 leaves the decoder silent"
+      },
+      "note": "Read with the wrap step: if that drew a logon the session is 0x00 here and 0xFE is a change of 2, not a fall of 1."
+    },
+    {
+      "id": "session-wrap-06",
+      "name": "LOGON_ASSIGN after the fall: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

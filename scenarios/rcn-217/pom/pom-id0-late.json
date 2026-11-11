@@ -1,0 +1,83 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-id0-late",
+  "description": "Tentative, U-05: when the ID 0 value of a POM read comes. Reading A: in the cutout after the POM packet itself. Reading B: in the cutout after a later packet to the address, as 5.1.1 allows and Table 6's command-related rule does not.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "Reads CV8 three times; nothing is written. The second read expects no value in its own cutout and the watch after it looks for the value in the cutouts of the packets the station sends next, which the drive setting keeps coming. A decoder that answers in the first cutout every time gives reading A twice and no B; one that always answers late gives A absent and B.",
+  "steps": [
+    {
+      "id": "pom-id0-late-01",
+      "name": "POM read CV8: the value in the cutout after the read itself",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "Table 6",
+          "item": "ID 0 is command-related: sent only after its command"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-05",
+        "pass": "A: the value comes in the cutout after the POM packet itself"
+      }
+    },
+    {
+      "id": "pom-id0-late-02",
+      "name": "POM read CV8 again: no value in the cutout after the read itself",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,*}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "two ACKs or another message while the value is not yet read"
+        }
+      ],
+      "level": "optional",
+      "note": "Sets up the watch that follows; its own outcome is not a reading."
+    },
+    {
+      "id": "pom-id0-late-03",
+      "name": "the next cutouts to the address: the value after a later packet",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-05",
+        "pass": "B: the value comes in the cutout after a later packet to the address"
+      }
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-reserved-commands",
+  "description": "Reserved DCC-A command bytes draw no reply, and leave the decoder able to be assigned.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with LOGON_ENABLE NOW on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. The reserved commands are sent two bytes long, as their length is not defined.",
+  "steps": [
+    {
+      "id": "dcca-reserved-commands-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.1",
+          "item": "ID15: 4-bit ID, 12-bit maker code, 32-bit unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-reserved-commands-02",
+      "name": "reserved command 0000-0100: no reply",
+      "send": {
+        "packet": "FE 04",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "reserved command bytes draw no RailCom reply"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-reserved-commands-03",
+      "name": "reserved command 0001-0000: no reply",
+      "send": {
+        "packet": "FE 10",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "reserved command bytes draw no RailCom reply"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-reserved-commands-04",
+      "name": "reserved command 1011-1111: no reply",
+      "send": {
+        "packet": "FE BF",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "reserved command bytes draw no RailCom reply"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-reserved-commands-05",
+      "name": "command byte 1100-0000, reserved for the update protocol: no reply",
+      "send": {
+        "packet": "FE C0",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "1100-HHHH is reserved for the update protocol and draws no RailCom reply"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Sent two bytes long like the other reserved commands; a decoder in firmware-update mode is outside this scenario."
+    },
+    {
+      "id": "dcca-reserved-commands-06",
+      "name": "reserved command 1111-0000, twelve times: no reply",
+      "send": {
+        "packet": "FE F0",
+        "repeat": 12
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 12,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "reserved command bytes draw no RailCom reply"
+        }
+      ],
+      "level": "advisory",
+      "note": "The table gives no reply column entry for 1111-0000 to 1111-1011 (a dash, where the other reserved rows say none), so silence is expected but not required. Sent twelve times because a decoder that takes the byte for LOGON_ENABLE answers only when its backoff allows (RCN-218 7.2), which one packet would catch only by chance."
+    },
+    {
+      "id": "dcca-reserved-commands-07",
+      "name": "reserved command 1111-0100, twelve times: no reply",
+      "send": {
+        "packet": "FE F4",
+        "repeat": 12
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 12,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "reserved command bytes draw no RailCom reply"
+        }
+      ],
+      "level": "advisory",
+      "note": "The table gives no reply column entry for 1111-0000 to 1111-1011 (a dash, where the other reserved rows say none), so silence is expected but not required. Sent twelve times because a decoder that takes the byte for LOGON_ENABLE answers only when its backoff allows (RCN-218 7.2), which one packet would catch only by chance."
+    },
+    {
+      "id": "dcca-reserved-commands-08",
+      "name": "reserved command 1111-1000, twelve times: no reply",
+      "send": {
+        "packet": "FE F8",
+        "repeat": 12
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 12,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "reserved command bytes draw no RailCom reply"
+        }
+      ],
+      "level": "advisory",
+      "note": "The table gives no reply column entry for 1111-0000 to 1111-1011 (a dash, where the other reserved rows say none), so silence is expected but not required. Sent twelve times because a decoder that takes the byte for LOGON_ENABLE answers only when its backoff allows (RCN-218 7.2), which one packet would catch only by chance."
+    },
+    {
+      "id": "dcca-reserved-commands-09",
+      "name": "LOGON_ASSIGN after the reserved commands: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "long-address-zero",
+  "description": "The logon command at long address 0 (a POM read of CV29): a decoder whose CV28 bit 4 is clear must not answer it.",
+  "feature": "silence",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit4": false
+  },
+  "notes": "The decoder profile must state cv28_bit4 = false. Channel 1 is not checked: RCN-217 3.1 asks for the address after packets to long addresses 1 to 10239, and long address 0 is outside that range. Silence here is required of a decoder with bit 4 clear, but it is weak evidence on its own: RCN-217 5.2.4 has a decoder with bit 4 set answer only until it has gone 5 s after power-up without a logon command, so a decoder long on the track is silent either way. The positive half of the rule needs a power cycle just before the packet.",
+  "steps": [
+    {
+      "id": "long-address-zero-01",
+      "name": "POM read CV29 at long address 0: channel 2 silent",
+      "send": {
+        "packet": "C0 00 E4 1C 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.4",
+          "item": "the logon command is a POM read of CV29 at long address 0; only decoders with CV28 bit 4 set may answer it"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

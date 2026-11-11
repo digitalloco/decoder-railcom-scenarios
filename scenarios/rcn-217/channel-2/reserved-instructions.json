@@ -1,0 +1,174 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "reserved-instructions",
+  "description": "Reserved instruction bytes and reserved XF numbers sent to the decoder: each should still be acknowledged in channel 2 (ACK, NACK or any datagram), and none may draw a reply reserved for another command.",
+  "feature": "ch2",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The reserved instructions are sent with the length RCN-212 2.1 gives their group. Nothing is expected to change in the decoder. A reply of ID 1, 2, 3 or 14 to a reserved XF would be reported by the invariant checker (R217-21).",
+  "steps": [
+    {
+      "id": "reserved-instructions-01",
+      "name": "reserved instruction 0000-0100: channel 2 answered",
+      "send": {
+        "packet": "$A 04",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always answer in channel 2 to confirm error-free receipt"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "2.5",
+          "item": "NACK may mark an unsupported command, judged on its first byte"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "0000-010x reserved"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: 3.1 asks for an answer to every packet addressed to the decoder, but a reserved byte is arguably not a command, and RCN-212 2.1 lists the ACK rule under its instruction list."
+    },
+    {
+      "id": "reserved-instructions-02",
+      "name": "reserved instruction 0000-1110: channel 2 answered",
+      "send": {
+        "packet": "$A 0E",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always answer in channel 2 to confirm error-free receipt"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "0000-1110 reserved"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "reserved-instructions-03",
+      "name": "reserved consist instruction 0001-0100: channel 2 answered",
+      "send": {
+        "packet": "$A 14 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always answer in channel 2 to confirm error-free receipt"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "0001-0100 to 0001-1111 reserved, two bytes"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "reserved-instructions-04",
+      "name": "reserved extended instruction 0010-0000: channel 2 answered",
+      "send": {
+        "packet": "$A 20 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always answer in channel 2 to confirm error-free receipt"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "0010-0000 to 0011-1010 reserved, two to six bytes"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "reserved-instructions-05",
+      "name": "reserved XF4 off: channel 2 answered, no command-related reply",
+      "send": {
+        "packet": "$A DD 04",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.3.1",
+          "item": "Table 10: XF4 to XF15 reserved for RailCom"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always answer in channel 2"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "reserved-instructions-06",
+      "name": "reserved XF15 off: channel 2 answered, no command-related reply",
+      "send": {
+        "packet": "$A DD 0F",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.3.1",
+          "item": "Table 10: XF4 to XF15 reserved for RailCom"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always answer in channel 2"
+        }
+      ],
+      "level": "advisory"
+    }
+  ]
+}

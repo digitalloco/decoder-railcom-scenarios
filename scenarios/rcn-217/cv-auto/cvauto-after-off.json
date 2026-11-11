@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "cvauto-after-off",
+  "description": "U-14: whether a decoder with CV-Auto stops sending its CVs after XF3 off, as RCN-217 5.7 says it is to, or may go on, as the same clause also allows.",
+  "feature": "cvauto",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "CV-Auto is optional; the stream step shows whether the decoder offers it, and the watch after XF3 off needs that step to have passed. The station must keep addressing the decoder (the drive setting) so that it has channel 2 to send in. XF3 off is always sent. Readings for U-14: A, the stream stops after XF3 off; B, CV-Auto datagrams may still come.",
+  "steps": [
+    {
+      "id": "cvauto-after-off-01",
+      "name": "XF3 on: answered in channel 2",
+      "send": {
+        "packet": "$A DD 83",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 on starts the transfer of all CVs; answered with ACK or any spontaneous reply"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.3.1",
+          "item": "Table 10: XF3 = output of all CVs with CV-Auto ID 12"
+        }
+      ],
+      "level": "optional",
+      "note": "Sent as RCN-212 2.3.5 codes on, bit 7 of the second byte set (tentative-xf3-encoding, U-01)."
+    },
+    {
+      "id": "cvauto-after-off-02",
+      "name": "CV-Auto datagrams follow: the decoder offers CV-Auto",
+      "expect": {
+        "ch2": "{DG}*(?:{SYM:12,*}|{SYM:4,*}){CODE}{4}{DG}*"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "CV-Auto: CVs sent whenever addressed, each with full CV address and value"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "Table 6: ID 12 app:CV-auto, 36 bits"
+        }
+      ],
+      "level": "optional",
+      "note": "A decoder without CV-Auto sends none: ABSENT, and the watch after XF3 off then shows nothing about U-14."
+    },
+    {
+      "id": "cvauto-after-off-03",
+      "name": "XF3 off: answered in channel 2",
+      "send": {
+        "packet": "$A DD 03",
+        "repeat": 2
+      },
+      "always": true,
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 off stops the transfer; answered with ACK or any spontaneous reply, but no more CV-Auto"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "cvauto-after-off-04",
+      "name": "after XF3 off: no CV-Auto datagram in the next twenty cutouts",
+      "expect": {
+        "ch2": "(?:(?!{SYM:12,*}|{SYM:4,*}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "after XF3 off the decoder is to stop sending its CVs"
+        }
+      ],
+      "level": "advisory",
+      "uncertainty": {
+        "id": "U-14",
+        "pass": "A: after XF3 off the decoder stops sending its CVs",
+        "miss": "B: the decoder may still send CVs at any time"
+      },
+      "note": "Advisory (U-14): 5.7 says the decoder is to stop (\"einzustellen\") and in the same clause that it may send CVs at any time (\"kann jederzeit CVs senden\"), so a CV-Auto datagram after XF3 off is not plainly forbidden. Not run unless the stream step saw CV-Auto, so a decoder without it gives no reading.",
+      "needs": "CV-Auto datagrams follow: the decoder offers CV-Auto"
+    }
+  ]
+}

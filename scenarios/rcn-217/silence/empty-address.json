@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "empty-address",
+  "description": "A speed packet to a vehicle address no decoder has: channel 2 stays silent, and the decoder under test still puts its own address in channel 1.",
+  "feature": "silence",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false
+  },
+  "notes": "The decoder profile's empty_address must be a vehicle address no decoder on the track uses. Channel 1 is only required while dynamic channel 1 use (CV28 bit 2) is off, so the profile must say it is. CV28 bit 0 set (channel 1 on).",
+  "steps": [
+    {
+      "id": "empty-address-01",
+      "name": "speed packet to the empty address: channel 2 silent",
+      "send": {
+        "packet": "$E $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3",
+          "item": "only the addressed decoder may send in channel 2"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "channel 2 is used only by the addressed decoder"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "empty-address-02",
+      "name": "speed packet to the empty address: own address in channel 1",
+      "send": {
+        "packet": "$E $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "a vehicle decoder sends its address in channel 1 after every packet to any vehicle decoder"
+        }
+      ],
+      "level": "mandatory",
+      "feature": "ch1"
+    }
+  ]
+}

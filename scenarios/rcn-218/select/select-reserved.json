@@ -1,0 +1,130 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "select-reserved",
+  "description": "Tentative, U-10: what a SELECT with the reserved sub-command 1111-1101 draws. No reply is defined. Reading A: silence. Reading B: eight ACKs, as for any SELECT other than Read ShortInfo. Reading C: eight NACKs, refused.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID. The reserved SELECT is sent three times, once per reading; it changes nothing. The closing LOGON_ASSIGN leaves the decoder at its run address.",
+  "steps": [
+    {
+      "id": "select-reserved-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "select-reserved-02",
+      "name": "SELECT 1111-1101: silence",
+      "send": {
+        "packet": "FE D$MH $ML $UID FD $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3",
+          "item": "sub-command 1111-1101 reserved"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-10",
+        "pass": "A: a reserved SELECT sub-command draws no reply"
+      }
+    },
+    {
+      "id": "select-reserved-03",
+      "name": "SELECT 1111-1101 again: eight ACKs",
+      "send": {
+        "packet": "FE D$MH $ML $UID FD $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "{ACK}{8}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3",
+          "item": "a SELECT other than Read ShortInfo is confirmed with eight ACKs"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-10",
+        "pass": "B: a reserved SELECT sub-command is confirmed with eight ACKs like any other SELECT"
+      }
+    },
+    {
+      "id": "select-reserved-04",
+      "name": "SELECT 1111-1101 once more: eight NACKs",
+      "send": {
+        "packet": "FE D$MH $ML $UID FD $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "{NACK}{8}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.3",
+          "item": "eight NACKs refuse a request"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-10",
+        "pass": "C: a reserved SELECT sub-command is refused with eight NACKs"
+      }
+    },
+    {
+      "id": "select-reserved-05",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

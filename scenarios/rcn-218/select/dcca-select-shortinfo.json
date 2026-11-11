@@ -1,0 +1,167 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-select-shortinfo",
+  "description": "SELECT Read ShortInfo after a logon: the ShortInfo in the next cutout, no further ID15, and SELECT Set decoder status answered with ID13.",
+  "feature": "dcca",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with LOGON_ENABLE NOW on a fresh session ID, more than 1 above any the runner used before, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state.",
+  "steps": [
+    {
+      "id": "dcca-select-shortinfo-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.1",
+          "item": "ID15: 4-bit ID, 12-bit maker code, 32-bit unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-select-shortinfo-02",
+      "name": "SELECT Read ShortInfo: ShortInfo in the next cutout",
+      "send": {
+        "packet": "FE D$MH $ML $UID FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:8,*}|{SYM:9,*}|{SYM:10,*}|{SYM:11,*}|{SYM:12,*}|{SYM:13,*}|{SYM:14,*}|{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.1",
+          "item": "the decoder answers in the following cutout with ShortInfo"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5.1",
+          "item": "ShortInfo, special format A: byte 0 bit 7 set"
+        }
+      ],
+      "level": "mandatory",
+      "note": "The channel 1 pattern takes bit 7 of byte 0 only: bit 6 is reserved and is read two ways (U-11), which the advisory invariant on that bit reports. This pattern does not check the CRC in byte 5."
+    },
+    {
+      "id": "dcca-select-shortinfo-03",
+      "name": "SELECT Read ShortInfo again: the wish address is the decoder's address",
+      "send": {
+        "packet": "FE D$MH $ML $UID FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "{BITS:0,16,$WISH}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5.1",
+          "item": "ShortInfo bytes 0 and 1: the wish address, coded as in Annex D"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a programmed conventional address is taken over as the wish address"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: a wish address may differ from the conventional one, but after the address is programmed 7.1 makes them the same. Annex D codes a short address with 0x38 in A13..A8, so short 3 is 0x38 0x03 under the format mark."
+    },
+    {
+      "id": "dcca-select-shortinfo-04",
+      "name": "LOGON_ENABLE NOW after the SELECT: no ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3",
+          "item": "once selected, decoders must not send further logons with ID15"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-select-shortinfo-05",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-select-shortinfo-06",
+      "name": "SELECT Set decoder status after the assign, clear changeflags: ID13",
+      "send": {
+        "packet": "FE D$MH $ML $UID FB FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.4",
+          "item": "answered in the cutout directly after with ID13, DecoderState"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "the decoder keeps the station ID of the station that cleared the flags"
+        }
+      ],
+      "level": "mandatory",
+      "note": "After a LOGON_ASSIGN the station is recognised on any reading of RCN-218 4.2, so ID13 is required here; the clear before an assign is tentative-dcca-clear-before-assign (U-13)."
+    }
+  ]
+}

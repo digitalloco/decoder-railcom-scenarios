@@ -1,0 +1,78 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "basic-accessory",
+  "description": "A basic accessory command to decoder address 1, output pair 0: the decoder must acknowledge in channel 2, with STAT1 or an ACK.",
+  "feature": "accessory",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "accessory",
+  "notes": "Needs a RailCom accessory decoder at decoder address 1. With none on the track the result is NO_REPLY, which says nothing about any decoder.",
+  "steps": [
+    {
+      "id": "basic-accessory-01",
+      "name": "activate output 1 of pair 0: channel 2 acknowledged",
+      "send": {
+        "packet": "81 F9",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-213 2023-09-01",
+          "clause": "2.1",
+          "item": "basic accessory packet 10AA-AAAA 1AAA-DAAR"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.2",
+          "item": "the addressed decoder must always acknowledge in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "basic-accessory-02",
+      "name": "acknowledgement is STAT1",
+      "send": {
+        "packet": "81 F9",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:4,*}{DG}*"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "6.3",
+          "item": "STAT1 may be returned as the acknowledgement; ACK can then be omitted"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: Table 7 marks STAT1 mandatory, which is defined under the table as full implementation, and 6.3 says the status can be sent back as the acknowledgement (\"kann\"), not that it must be."
+    },
+    {
+      "id": "basic-accessory-03",
+      "name": "deactivate output 1 of pair 0",
+      "send": {
+        "packet": "81 F1",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.2",
+          "item": "the addressed decoder must always acknowledge in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

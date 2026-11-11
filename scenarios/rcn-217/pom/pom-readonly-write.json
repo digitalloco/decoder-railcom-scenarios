@@ -1,0 +1,279 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-readonly-write",
+  "description": "A POM write to a read-only byte of the RailCom block, the version number before the point, is answered with the value that is there, and the value stays. CV31, CV32 and the byte are read first and always written back.",
+  "feature": "block",
+  "depth": "full",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Writes 0 to block byte 128 (CV385 with CV31 = 0, CV32 = 255), which Table 9 marks read-only and mandatory, and whose value 0 would be no version. A decoder that follows Table 9 leaves it; the original is captured first and always written back, which repairs a decoder that did take the write. CV31 and CV32 are read twice first and always restored with two POM writes each; if either cannot be read, nothing is written.",
+  "steps": [
+    {
+      "id": "pom-readonly-write-01",
+      "name": "read CV31: its original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "feature": "pom",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-readonly-write-02",
+      "name": "read CV31 again: the same value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "feature": "pom",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-readonly-write-03",
+      "name": "read CV32: its original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "feature": "pom",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-readonly-write-04",
+      "name": "read CV32 again: the same value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "feature": "pom",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-readonly-write-05",
+      "name": "POM write CV31 = 0: answered with 0",
+      "send": {
+        "packet": "$A EC 1E 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,00}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "feature": "pom"
+    },
+    {
+      "id": "pom-readonly-write-06",
+      "name": "POM write CV32 = 255: answered with 255",
+      "send": {
+        "packet": "$A EC 1F FF",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,FF}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "feature": "pom"
+    },
+    {
+      "id": "pom-readonly-write-07",
+      "name": "block byte 128 (CV385): the RailCom version before the point",
+      "send": {
+        "packet": "$A E5 80 00",
+        "repeat": 1
+      },
+      "capture": "cv:R128",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.2.4",
+          "item": "RailCom block byte 128, version, mandatory and read-only"
+        }
+      ],
+      "level": "mandatory",
+      "note": "A decoder without the block stops here: nothing more is written and the pointer is still restored."
+    },
+    {
+      "id": "pom-readonly-write-08",
+      "name": "POM write 0 to block byte 128: answered with the value that is there",
+      "send": {
+        "packet": "$A ED 80 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$R128}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "the reply carries the CV value after the write, not the value sent"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.2.4",
+          "item": "Table 9: byte 128 is R, read-only"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-readonly-write-09",
+      "name": "block byte 128 read back: unchanged",
+      "send": {
+        "packet": "$A E5 80 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$R128}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.2.4",
+          "item": "Table 9: byte 128 is R, read-only"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-readonly-write-10",
+      "name": "write the version byte back: answered with it",
+      "send": {
+        "packet": "$A ED 80 $R128",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$R128}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value in the CV after the operation"
+        }
+      ],
+      "level": "mandatory",
+      "always": true,
+      "note": "A rewrite of the value that is there on a decoder that left the byte alone; a repair on one that took the write of 0."
+    },
+    {
+      "id": "pom-readonly-write-11",
+      "name": "write CV31 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1E $P31",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true,
+      "feature": "pom"
+    },
+    {
+      "id": "pom-readonly-write-12",
+      "name": "write CV32 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1F $P32",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true,
+      "feature": "pom"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "cv-auto-stream",
+  "description": "CV-Auto: after XF3 on, a decoder that offers it sends its CVs one per cutout as 36-bit datagrams carrying the 24-bit CV address and the value; XF3 off is answered and ends the scenario.",
+  "feature": "cvauto",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV-Auto is optional; ID13 capability bit 16 says whether it is offered. The station must keep addressing the decoder (the drive setting) so that it has channel 2 to send in. XF3 off is always sent at the end. RCN-217 Table 6 gives CV-Auto ID 12 and the 5.7 box draws it with ID 4 (U-02); both are accepted in the stream step and the vectors show which came. Whether the stream stops after XF3 off is tentative-cvauto-after-off (U-14).",
+  "steps": [
+    {
+      "id": "cv-auto-stream-01",
+      "name": "XF3 on: answered in channel 2",
+      "send": {
+        "packet": "$A DD 83",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 on starts the transfer of all CVs; answered with ACK or any spontaneous reply"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.3.1",
+          "item": "Table 10: XF3 = output of all CVs with CV-Auto ID 12"
+        }
+      ],
+      "level": "optional",
+      "note": "Sent as RCN-212 2.3.5 codes on, bit 7 of the second byte set; 5.7 prints on and off the same (U-01)."
+    },
+    {
+      "id": "cv-auto-stream-02",
+      "name": "CV-Auto datagrams follow: ID 12 (or ID 4) with a 24-bit CV address and the value",
+      "expect": {
+        "ch2": "{DG}*(?:{SYM:12,*}|{SYM:4,*}){CODE}{4}{DG}*"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "CV-Auto: CVs sent whenever addressed, each with full CV address and value"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "Table 6: ID 12 app:CV-auto, 36 bits"
+        }
+      ],
+      "level": "optional",
+      "note": "A decoder without CV-Auto sends none: ABSENT. The first byte after the identifier is the CV31 part of the address, which {SYM:12,*} leaves open."
+    },
+    {
+      "id": "cv-auto-stream-03",
+      "name": "XF3 off: answered in channel 2",
+      "send": {
+        "packet": "$A DD 03",
+        "repeat": 2
+      },
+      "always": true,
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 off stops the transfer; answered with ACK or any spontaneous reply, but no more CV-Auto"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

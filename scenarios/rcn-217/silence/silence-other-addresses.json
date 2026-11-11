@@ -1,0 +1,204 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "silence-other-addresses",
+  "description": "Packets that are not to the decoder and must draw nothing from it: its own short address written as a long address, an accessory command and NOP, the three global commands to address 0, and the track-search request with no power break before it.",
+  "feature": "silence",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The run address must be a short address (1 to 127): the first step sends it in the 14-bit form, which is a different address only then. No accessory decoder at accessory address 1 (the deactivate command and the NOP are harmless to one anyway). The decoder must have been on the track for more than 30 s, so that the track-search request is outside its reply window (RCN-217 5.2.3).",
+  "steps": [
+    {
+      "id": "silence-other-addresses-01",
+      "name": "own short address in the long form: channel 2 silent",
+      "send": {
+        "packet": "$AL $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "only the addressed decoder uses channel 2"
+        },
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "CV29 bit 5 selects short (CV1) or long (CV17/18) address; long n is not short n"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Channel 1 is not checked: the packet is to a vehicle address, so the decoder's own address belongs there (RCN-217 3.1). Decoders built to the 2018 to 2024 editions of RCN-217 used long address 3 as the logon address and may answer a POM read there within 5 s of power-up; a speed packet long after power-up is outside that."
+    },
+    {
+      "id": "silence-other-addresses-02",
+      "name": "basic accessory command, output off: both channels silent",
+      "send": {
+        "packet": "81 F1",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3",
+          "item": "Table 4: addresses 128 to 191 are the STAT command type; channel 1 after a vehicle packet only"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "a decoder must never answer when it was not addressed"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "silence-other-addresses-03",
+      "name": "accessory NOP with the highest address: both channels silent",
+      "send": {
+        "packet": "BF 0E",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-213 2023-09-01",
+          "clause": "2.3",
+          "item": "NOP 10AA-AAAA 0AAA-1AAT for accessory decoders"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "a decoder must never answer when it was not addressed"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "silence-other-addresses-04",
+      "name": "model time to address 0: both channels silent",
+      "send": {
+        "packet": "00 C1 00 00 01",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-211 2026-07-27",
+          "clause": "5.1",
+          "item": "1100-0001: model time, sent to the broadcast address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "no reply to a command to the broadcast address 0"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Monday 00:00 at real-time rate; a decoder that keeps a model clock takes it, which changes nothing a scenario checks."
+    },
+    {
+      "id": "silence-other-addresses-05",
+      "name": "system time to address 0: both channels silent",
+      "send": {
+        "packet": "00 C2 00 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-211 2026-07-27",
+          "clause": "5.2",
+          "item": "1100-0010: system time in milliseconds"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "no reply to a command to the broadcast address 0"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "silence-other-addresses-06",
+      "name": "station capability word to address 0: both channels silent",
+      "send": {
+        "packet": "00 C3 FD 00 09",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-211 2026-07-27",
+          "clause": "5.3",
+          "item": "1100-0011 1111-IIII: station capabilities; index 1101 is the RailCom group"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "no reply to a command to the broadcast address 0"
+        }
+      ],
+      "level": "mandatory",
+      "note": "The word says the station supports RailCom and POM reads (bits 0 and 3); a decoder may read it but owes no reply. Bit 5, ID 12 on POM, is left clear: no text says what a decoder does once it is set (U-15), and the POM steps of other scenarios accept ID 0 only."
+    },
+    {
+      "id": "silence-other-addresses-07",
+      "name": "track-search request XF2 off to address 0, eight times, no power break: both channels silent",
+      "send": {
+        "packet": "00 DD 02",
+        "repeat": 8
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 8,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.3",
+          "item": "the decoder answers XF2 off at address 0 for at most 30 s after power returns"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "no reply to a command to the broadcast address 0"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Eight copies, the rate 5.2.3 recommends. A reply here would mean the decoder answers the search outside its window, or had a contact break within the last 30 s, which the note on preconditions rules out."
+    }
+  ]
+}

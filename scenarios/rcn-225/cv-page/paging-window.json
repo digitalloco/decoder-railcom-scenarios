@@ -1,0 +1,234 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "paging-window",
+  "description": "U-23: whether CV257 on page CV31 = 0, CV32 = 0 reads as CV1, as \"corresponds to CVs 1 to 256\" suggests, or the page only defines the number space. CV31 and CV32 are read first and always written back.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "CV31 and CV32 are read twice first and always written back with two POM writes each, even after a failed step; if either cannot be read, nothing is written. Only the pointer is written. CV1 is read for the comparison and not written. Readings for U-23: A, CV257 reads as CV1; B, the page is a definition of the number space only.",
+  "steps": [
+    {
+      "id": "paging-window-01",
+      "name": "read CV31: its original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "paging-window-02",
+      "name": "read CV31 again: the same value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "paging-window-03",
+      "name": "read CV32: its original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "paging-window-04",
+      "name": "read CV32 again: the same value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "paging-window-05",
+      "name": "read CV1: the short address",
+      "send": {
+        "packet": "$A E4 00 00",
+        "repeat": 1
+      },
+      "capture": "cv:C1",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "paging-window-06",
+      "name": "POM write CV31 = 0: answered with 0",
+      "send": {
+        "packet": "$A EC 1E 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,00}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "paging-window-07",
+      "name": "POM write CV32 = 0: answered with 0",
+      "send": {
+        "packet": "$A EC 1F 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,00}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "paging-window-08",
+      "name": "read CV257 on page 0, 0: the value of CV1",
+      "send": {
+        "packet": "$A E5 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C1}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "the page selected with CV31 = 0 and CV32 = 0 corresponds to CVs 1 to 256"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "uncertainty": {
+        "id": "U-23",
+        "pass": "A: CV257 on page 0, 0 reads as CV1",
+        "miss": "B: the page is a definition of the number space only"
+      },
+      "note": "Advisory under U-23: \"corresponds to\" (entspricht) does not say in so many words that CV257 must read as CV1 through the window; a decoder that answers ACK then NACK, or another value, is consistent with reading the page as a definition of the number space only."
+    },
+    {
+      "id": "paging-window-09",
+      "name": "write CV31 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1E $P31",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "paging-window-10",
+      "name": "write CV32 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1F $P32",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

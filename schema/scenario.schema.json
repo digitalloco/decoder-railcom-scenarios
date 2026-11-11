@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scenario.schema.json",
+  "title": "Decoder RailCom scenario",
+  "description": "One scenario: DCC packets sent through a command station and the RailCom replies expected from a real decoder. Specified in docs/scenario-format.md.",
+  "type": "object",
+  "required": [
+    "name",
+    "description",
+    "feature",
+    "depth",
+    "status",
+    "decoder",
+    "notes",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "description": "Identifier, the same as the file name without .json.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "feature": {
+      "description": "The feature tested, for grouping results. Listed in docs/scenario-format.md, \"Features\".",
+      "enum": [
+        "ch1",
+        "pom",
+        "xpom",
+        "dcca",
+        "search",
+        "speed",
+        "load",
+        "temp",
+        "volts",
+        "fuel",
+        "stats",
+        "dir",
+        "hicur",
+        "ch2",
+        "silence",
+        "dyn",
+        "block",
+        "location",
+        "cvauto",
+        "accessory"
+      ]
+    },
+    "depth": {
+      "description": "The lowest run the scenario is in: triage runs in minutes and writes no CV, light tests each clause once, full holds the long sweeps. Listed in docs/scenario-format.md, \"Depth and status\".",
+      "enum": [
+        "triage",
+        "light",
+        "full"
+      ]
+    },
+    "status": {
+      "description": "firm: every step gives a verdict. tentative: the scenario records which reading of an unclear clause the decoder follows (docs/coverage.md, the U list) and has at least one uncertainty step; it runs only at --layer tentative.",
+      "enum": [
+        "firm",
+        "tentative"
+      ]
+    },
+    "slow": {
+      "description": "Optional, default false. True for a scenario that takes more than about a minute on its own (very long cutout windows or hundreds of steps). run_scenarios.py leaves slow scenarios out unless --slow is given or the scenario is named.",
+      "type": "boolean"
+    },
+    "decoder": {
+      "description": "Kind of decoder the scenario addresses.",
+      "enum": [
+        "vehicle",
+        "accessory"
+      ]
+    },
+    "config": {
+      "description": "Facts the decoder profile must state for the scenario to mean anything, e.g. {\"cv28_bit4\": false}. A profile that does not state a fact, or states another value, leaves the scenario NOT_RUN. The facts are listed in docs/scenario-format.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cv28_bit2": {
+          "description": "CV28 bit 2: dynamic channel 1 use enabled (RCN-217 5.2.1).",
+          "type": "boolean"
+        },
+        "cv28_bit3": {
+          "description": "CV28 bit 3: ID 3 (Info1) sent in channel 1 (RCN-217 5.2.2).",
+          "type": "boolean"
+        },
+        "cv28_bit4": {
+          "description": "CV28 bit 4: logon at long address 0 enabled (RCN-217 5.2.4).",
+          "type": "boolean"
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "What the scenario assumes of the decoder and the bench beyond the address and RailCom on, such as CV28 bits, and what it writes and restores."
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "expect",
+        "cutout_window",
+        "cites",
+        "level"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Stable key for the step: the scenario name, a hyphen and a number of two or three digits. A number is never reused; a new step takes the next free one.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+-[0-9]{2,3}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "send": {
+          "description": "The DCC packet to send, without the XOR byte: hex bytes with $ parameters, $CRC last for a DCC-A packet of six bytes or more. Absent: the step only watches the cutouts after the previous step's match.",
+          "type": "object",
+          "required": [
+            "packet"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "packet": {
+              "type": "string",
+              "pattern": "^(?:[0-9A-F]{2}|[0-9A-F]?\\$[A-Z][A-Z0-9]*)( (?:[0-9A-F]{2}|[0-9A-F]?\\$[A-Z][A-Z0-9]*))*$",
+              "description": "Hex bytes separated by spaces. A $ name stands for bytes; a hex digit before one ($MH) makes a byte with that nibble."
+            },
+            "repeat": {
+              "description": "How many times the packet is sent, back to back. Default 1.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15
+            }
+          }
+        },
+        "needs": {
+          "description": "The name of an earlier step in this scenario; this step is NOT_RUN unless that one passed, so that it cannot pass trivially.",
+          "type": "string"
+        },
+        "power_cut_ms": {
+          "description": "Take the track power off for this many milliseconds before the send. Needs a send.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "capture": {
+          "description": "Take a value from the matched reply for later steps. did: the maker code and unique ID of an ID15 reply. cv:NAME: the value of the ID 0 (POM) datagram in channel 2, as $NAME; a second capture under the same name must give the same value, or the scenario stops. xpom:NAME: the four bytes of the ID 8 to 11 (XPOM) datagram, as $NAME and $NAME0 to $NAME3. state:NAME: the changeflags and changecount of an ID13 reply, as $NAMEF and $NAMEC. If the reply holds no such value, the rest of the scenario except always steps is not run; on an optional step the scenario goes on without the value, and a later step that uses the name is not run.",
+          "type": "string",
+          "pattern": "^(did|(cv|xpom|state):[A-Z][A-Z0-9]*)$"
+        },
+        "expect": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "ch1": {
+              "description": "Regex with macros over the upper-case hex of the channel 1 bytes; \"\" for silence; absent for any.",
+              "type": "string"
+            },
+            "ch2": {
+              "description": "As ch1, for channel 2.",
+              "type": "string"
+            },
+            "bundled": {
+              "description": "As ch1, over the bytes of both channels as one string, channel 1 first: for a DCC-A reply, which uses both channels as one (RCN-218 4).",
+              "type": "string"
+            },
+            "match": {
+              "description": "any (default): one cutout in the window must match; all: every cutout in it must.",
+              "enum": [
+                "any",
+                "all"
+              ]
+            },
+            "compare": {
+              "description": "A check on a value decoded from the cutout, judged with the patterns: what is compared, how, and with what (two hex digits, three for changecount, or a $ name).",
+              "type": "object",
+              "required": [
+                "what",
+                "op",
+                "value"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "what": {
+                  "description": "pom: the ID 0 value in channel 2. xpom0: the first byte of the ID 8 to 11 reply. changeflags, changecount: from an ID13 reply.",
+                  "enum": [
+                    "pom",
+                    "xpom0",
+                    "changeflags",
+                    "changecount"
+                  ]
+                },
+                "op": {
+                  "description": "eq, ne, gt, lt on the value as a number; bits_set, bits_clear: every bit set in the given value is set, or clear, in the decoded one.",
+                  "enum": [
+                    "eq",
+                    "ne",
+                    "gt",
+                    "lt",
+                    "bits_set",
+                    "bits_clear"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^(?:[0-9A-F]{2,3}|\\$[A-Z][A-Z0-9]*)$"
+                }
+              }
+            }
+          }
+        },
+        "cutout_window": {
+          "description": "How many cutouts after the send (or after the previous step's match) the reply may arrive in.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "cites": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/cite"
+          }
+        },
+        "level": {
+          "description": "mandatory: a mismatch is FAIL. advisory: other replies are acceptable or the clause can be read more than one way, a mismatch is DEVIATION. optional: the feature is the decoder's choice, a mismatch is ABSENT, which is no fault.",
+          "enum": [
+            "mandatory",
+            "advisory",
+            "optional"
+          ]
+        },
+        "always": {
+          "description": "Run this step even after an earlier step stopped the scenario, to put back what it changed. Default false.",
+          "type": "boolean"
+        },
+        "cutouts_after": {
+          "description": "Which cutouts make up the cutout_window. address (default): those after packets to the address the step sent to. vehicle: those after packets to any vehicle address, for channel 1, which a decoder sends after every vehicle packet.",
+          "enum": [
+            "address",
+            "vehicle"
+          ]
+        },
+        "feature": {
+          "description": "This step's feature, where it differs from the scenario's.",
+          "enum": [
+            "ch1",
+            "pom",
+            "xpom",
+            "dcca",
+            "search",
+            "speed",
+            "load",
+            "temp",
+            "volts",
+            "fuel",
+            "stats",
+            "dir",
+            "hicur",
+            "ch2",
+            "silence",
+            "dyn",
+            "block",
+            "location",
+            "cvauto",
+            "accessory"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "uncertainty": {
+          "description": "A tentative step: it tells readings of an unclear clause (docs/coverage.md, the U list) apart. A PASS is consistent with the pass reading, a mismatch with the miss reading if one is given. The step must be advisory or optional, since no reading is a fault.",
+          "type": "object",
+          "required": [
+            "id",
+            "pass"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^U-[0-9]{2}$"
+            },
+            "pass": {
+              "description": "The reading a PASS is consistent with, as 'A: ...'.",
+              "type": "string"
+            },
+            "miss": {
+              "description": "The reading a mismatch is consistent with, where the two are the only outcomes.",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "cite": {
+      "type": "object",
+      "required": [
+        "document",
+        "clause",
+        "item"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "description": "Standard and edition, e.g. RCN-217 2025-11-24.",
+          "type": "string",
+          "pattern": "^[A-Z]+-[0-9.]+ [0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "clause": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item": {
+          "description": "What the clause says that the step checks, in a few words.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

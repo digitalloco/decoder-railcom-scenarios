@@ -1,0 +1,199 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-park-address-zero",
+  "description": "LOGON_ASSIGN to short address 0 parks an assigned decoder: it confirms with ID13, no longer answers at its address, sends no ID15, and can be assigned again.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false
+  },
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. While parked the decoder does not drive its motor (RCN-218 7.1), so the loco stops until the last steps assign it back to the run address. CV28 bits 0 and 1 set (both channels on) and bit 2 clear (no dynamic channel 1 use); the decoder profile must state cv28_bit2.",
+  "steps": [
+    {
+      "id": "dcca-park-address-zero-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.1",
+          "item": "ID15: 4-bit ID, 12-bit maker code, 32-bit unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-park-address-zero-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-park-address-zero-03",
+      "name": "LOGON_ASSIGN to short address 0 (park): ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID F8 00 $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "short address 0: logon recognised, decoder not addressed for now (parking)"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-park-address-zero-04",
+      "name": "speed packet to the run address while parked: channel 2 silent",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a parked decoder keeps its state apart from the motor"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3",
+          "item": "only the addressed decoder may send in channel 2"
+        }
+      ],
+      "level": "advisory",
+      "note": "Read as: after an assignment to address 0 the decoder's address is 0, so a packet to its former address is not to it. The clauses say parking, not this outright. (U-38)"
+    },
+    {
+      "id": "dcca-park-address-zero-05",
+      "name": "LOGON_ENABLE NOW while parked: no ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "after an assignment to address 0 no further logon with ID15 is allowed"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-park-address-zero-06",
+      "name": "LOGON_ASSIGN back to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-park-address-zero-07",
+      "name": "speed packet to the run address: address on channel 1",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "a DCC-A address is sent in channel 1 like a basic or extended address"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder is then addressed at the assigned address"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

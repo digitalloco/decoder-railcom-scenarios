@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "cvauto-id",
+  "description": "Tentative, U-02: which identifier CV-Auto uses. RCN-217 Table 6 gives CV-Auto as ID 12 and ID 4 as reserved; the figure in 5.7 draws the reply with ID 4. Reading A: ID 12. Reading B: ID 4.",
+  "feature": "cvauto",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "XF3 on as RCN-212 encodes it, then two watches of twenty cutouts, one for each identifier, then XF3 off in any case. Nothing is written. An ID 4 after a vehicle packet is also an invariant finding (R217-20, Table 6 identifiers only), which is the observation, not a fault of the scenario. A decoder without CV-Auto gives no reading.",
+  "steps": [
+    {
+      "id": "cvauto-id-01",
+      "name": "XF3 on: answered",
+      "send": {
+        "packet": "$A DD 83",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 on: answered with ACK or any spontaneous datagram"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "cvauto-id-02",
+      "name": "the next twenty cutouts: a 36-bit ID 12 datagram",
+      "expect": {
+        "ch2": "{DG}*{SYM:12,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "Table 6",
+          "item": "ID 12 CV-Auto, 36 bits"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-02",
+        "pass": "A: CV-Auto uses ID 12 as Table 6 says"
+      }
+    },
+    {
+      "id": "cvauto-id-03",
+      "name": "the next twenty cutouts: a 36-bit ID 4 datagram",
+      "expect": {
+        "ch2": "{DG}*{SYM:4,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "the CV-Auto reply is drawn as 0100 (ID 4) followed by the CV address and value"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-02",
+        "pass": "B: CV-Auto uses ID 4 as the figure in 5.7 shows"
+      }
+    },
+    {
+      "id": "cvauto-id-04",
+      "name": "XF3 off: answered",
+      "send": {
+        "packet": "$A DD 03",
+        "repeat": 2
+      },
+      "always": true,
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 off stops the sending of CVs"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

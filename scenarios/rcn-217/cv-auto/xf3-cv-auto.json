@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "xf3-cv-auto",
+  "description": "XF3 on starts CV-Auto and XF3 off stops it; each is answered in channel 2.",
+  "feature": "cvauto",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV-Auto is optional; ID13 capability bit 16 says whether it is offered. XF3 off is always sent at the end.",
+  "steps": [
+    {
+      "id": "xf3-cv-auto-01",
+      "name": "XF3 on: answered in channel 2",
+      "send": {
+        "packet": "$A DD 83",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 on is answered with ACK or any spontaneous datagram"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.3.1",
+          "item": "the binary state short form, D = 1 for on"
+        }
+      ],
+      "level": "optional",
+      "note": "RCN-217 5.7 prints XF3 on and off with the same byte (U-01); this step sends on as RCN-212 codes it, with bit 7 of the second byte set."
+    },
+    {
+      "id": "xf3-cv-auto-02",
+      "name": "XF3 off: answered in channel 2",
+      "send": {
+        "packet": "$A DD 03",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 off is answered with ACK or any spontaneous datagram, no more CV-Auto"
+        }
+      ],
+      "level": "optional",
+      "always": true
+    }
+  ]
+}

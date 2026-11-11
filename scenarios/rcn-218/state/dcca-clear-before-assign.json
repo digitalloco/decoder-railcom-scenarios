@@ -1,0 +1,121 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-clear-before-assign",
+  "description": "U-13: whether a SELECT Set decoder status that clears the changeflags is answered before any LOGON_ASSIGN from this station. RCN-218 4.2 refuses the clear while the station is \"not yet recognised\" without saying what makes it recognised.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with LOGON_ENABLE NOW on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state, then a SELECT Read ShortInfo so that the station has selected the decoder. Readings for U-13: A, a LOGON_ENABLE and a SELECT make the station recognised and the clear is answered with ID13; B, only a LOGON_ASSIGN does and the clear is refused. No CV is written; the last step assigns the run address in any case.",
+  "steps": [
+    {
+      "id": "dcca-clear-before-assign-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.1",
+          "item": "ID15: 4-bit ID, 12-bit maker code, 32-bit unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-clear-before-assign-02",
+      "name": "SELECT Read ShortInfo: ShortInfo in the next cutout",
+      "send": {
+        "packet": "FE D$MH $ML $UID FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:8,*}|{SYM:9,*}|{SYM:10,*}|{SYM:11,*}|{SYM:12,*}|{SYM:13,*}|{SYM:14,*}|{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.1",
+          "item": "the decoder answers in the following cutout with ShortInfo"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5.1",
+          "item": "ShortInfo, special format A: byte 0 bit 7 set"
+        }
+      ],
+      "level": "mandatory",
+      "note": "The channel 1 pattern takes bit 7 of byte 0 only: bit 6 is reserved and is read two ways (U-11), which the advisory invariant on that bit reports. This pattern does not check the CRC in byte 5."
+    },
+    {
+      "id": "dcca-clear-before-assign-03",
+      "name": "SELECT Set decoder status before any assign, clear changeflags: ID13",
+      "send": {
+        "packet": "FE D$MH $ML $UID FB FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.4",
+          "item": "answered in the cutout directly after with ID13, DecoderState"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "a clear command is not accepted while the station is not yet recognised"
+        }
+      ],
+      "level": "advisory",
+      "uncertainty": {
+        "id": "U-13",
+        "pass": "A: a LOGON_ENABLE and SELECT make the station recognised, the clear before an assign is answered with ID13",
+        "miss": "B: only a LOGON_ASSIGN makes the station recognised, the clear before one is refused"
+      },
+      "note": "Advisory (U-13): 4.2 refuses the clear while the station is \"not yet recognised\", and the standard does not say whether a LOGON_ENABLE and a SELECT from the station make it recognised, or only a LOGON_ASSIGN. ID13 here is consistent with the first reading; eight NACKs or silence with the second. dcca-select-shortinfo checks the same command after a LOGON_ASSIGN, where both readings agree."
+    },
+    {
+      "id": "dcca-clear-before-assign-04",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Runs in any case so that the decoder is assigned at its run address when the scenario ends."
+    }
+  ]
+}

@@ -1,0 +1,446 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-assign-temporary-cvs",
+  "description": "A temporary LOGON_ASSIGN to a long address moves the decoder's active address but leaves CV1, CV17, CV18 and CV29 as they were: the four CVs read the same at the new address and again at the old one after the assign back.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false
+  },
+  "notes": "CV28 bit 7 (automatic logon) set. The decoder profile's long_address must be a long address no decoder on the track uses. No CV is written: RCN-218 3.6 has a temporary assign (mode 11) change the active address only, and a permanent one (mode 10) write the address CVs. The four CVs are read twice at the run address and captured, then read at the long address while it is active, and again at the run address after the assign back. The reads at the long address show the active address moved; a change in any value is a deviation from the clause. Of CV29 only bit 5 is named by the clause, but the whole byte is compared, since nothing else in it may change either. The reads at the long address are sent four times, as dcca-assign-boundaries does, because the reply comes in a later cutout to that address and no refresh packet goes there. CV28 bits 0 and 1 set (both channels on) and bit 2 clear (no dynamic channel 1 use); the decoder profile must state cv28_bit2.",
+  "steps": [
+    {
+      "id": "dcca-assign-temporary-cvs-01",
+      "name": "read CV1: its value before",
+      "send": {
+        "packet": "$A E4 00 00",
+        "repeat": 1
+      },
+      "capture": "cv:C1",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-02",
+      "name": "read CV17: its value before",
+      "send": {
+        "packet": "$A E4 10 00",
+        "repeat": 1
+      },
+      "capture": "cv:C17",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-03",
+      "name": "read CV18: its value before",
+      "send": {
+        "packet": "$A E4 11 00",
+        "repeat": 1
+      },
+      "capture": "cv:C18",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-04",
+      "name": "read CV29: its value before",
+      "send": {
+        "packet": "$A E4 1C 00",
+        "repeat": 1
+      },
+      "capture": "cv:C29",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-05",
+      "name": "read CV1 again: the same value",
+      "send": {
+        "packet": "$A E4 00 00",
+        "repeat": 1
+      },
+      "capture": "cv:C1",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-06",
+      "name": "read CV17 again: the same value",
+      "send": {
+        "packet": "$A E4 10 00",
+        "repeat": 1
+      },
+      "capture": "cv:C17",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-07",
+      "name": "read CV18 again: the same value",
+      "send": {
+        "packet": "$A E4 11 00",
+        "repeat": 1
+      },
+      "capture": "cv:C18",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-08",
+      "name": "read CV29 again: the same value",
+      "send": {
+        "packet": "$A E4 1C 00",
+        "repeat": 1
+      },
+      "capture": "cv:C29",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-09",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW answered with ID15 in the next cutout"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a new station or session ID forces a fresh logon"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-10",
+      "name": "LOGON_ASSIGN temporary to the long address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $LAT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "LOGON_ASSIGN with mode 11: temporary, the active address changes, no CV is written"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-11",
+      "name": "speed packet to the long address: its address in channel 1",
+      "send": {
+        "packet": "$L $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$LADR1}|{SYM:2,$LADR2}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "after a temporary assign the decoder answers at the new address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "channel 1 carries the active address"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-12",
+      "name": "read CV1 at the long address: unchanged",
+      "send": {
+        "packet": "$L E4 00 00",
+        "repeat": 4
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C1}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV1 as it was"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Sent four times. The harness keeps this address addressed for the 0.5 s RCN-217 5.1.1 allows, since the station's own refresh goes to the run address."
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-13",
+      "name": "read CV17 at the long address: unchanged",
+      "send": {
+        "packet": "$L E4 10 00",
+        "repeat": 4
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C17}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV17 and CV18 as they were"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Sent four times. The harness keeps this address addressed for the 0.5 s RCN-217 5.1.1 allows, since the station's own refresh goes to the run address."
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-14",
+      "name": "read CV18 at the long address: unchanged",
+      "send": {
+        "packet": "$L E4 11 00",
+        "repeat": 4
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C18}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV17 and CV18 as they were"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Sent four times. The harness keeps this address addressed for the 0.5 s RCN-217 5.1.1 allows, since the station's own refresh goes to the run address."
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-15",
+      "name": "read CV29 at the long address: unchanged, bit 5 included",
+      "send": {
+        "packet": "$L E4 1C 00",
+        "repeat": 4
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C29}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV29 bit 5 as it was"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Sent four times. The harness keeps this address addressed for the 0.5 s RCN-217 5.1.1 allows, since the station's own refresh goes to the run address."
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-16",
+      "name": "LOGON_ASSIGN temporary back to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "LOGON_ASSIGN answered with ID13"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-17",
+      "name": "read CV1 at the run address: unchanged",
+      "send": {
+        "packet": "$A E4 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C1}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV1 as it was"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-18",
+      "name": "read CV17 at the run address: unchanged",
+      "send": {
+        "packet": "$A E4 10 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C17}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV17 and CV18 as they were"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-19",
+      "name": "read CV18 at the run address: unchanged",
+      "send": {
+        "packet": "$A E4 11 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C18}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV17 and CV18 as they were"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "dcca-assign-temporary-cvs-20",
+      "name": "read CV29 at the run address: unchanged",
+      "send": {
+        "packet": "$A E4 1C 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$C29}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a temporary assign leaves CV29 bit 5 as it was"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

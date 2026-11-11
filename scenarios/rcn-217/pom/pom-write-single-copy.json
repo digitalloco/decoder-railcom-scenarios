@@ -1,0 +1,148 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-write-single-copy",
+  "description": "One copy of a POM byte write must not change the CV: RCN-214 needs two identical packets before the decoder may write. The benign CV is read before and after; the original is always written back.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The decoder profile's benign_cv must accept any value from 0 to 255 and its value must change nothing the decoder does. The single copy writes 0x55; if the CV already holds 0x55 the vector proves nothing, so choose a benign CV that does not. The restore write is a harmless rewrite of the original when nothing changed.",
+  "steps": [
+    {
+      "id": "pom-write-single-copy-01",
+      "name": "read the benign CV: its original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-single-copy-02",
+      "name": "read the benign CV again: the same value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-single-copy-03",
+      "name": "one copy of byte write 0x55: not answered with 0x55",
+      "send": {
+        "packet": "$A $BWR 55",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,55}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 5,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2.4",
+          "item": "two identical packets are required before the decoder may change a CV"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "before the write takes effect: ACKs or an unrelated message, never the old value"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: 5.1.2 itself notes decoders that answer the first copy with the old value, and the receiver is told to discard any value after a first write. Only 0x55 here would show that one copy was acted on; the read in the next step is the proof either way."
+    },
+    {
+      "id": "pom-write-single-copy-04",
+      "name": "read back: still the original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2.4",
+          "item": "two identical packets are required before the decoder may change a CV"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-single-copy-05",
+      "name": "write the original value back: answered with it",
+      "send": {
+        "packet": "$A $BWR $V",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "pom-write-single-copy-06",
+      "name": "read back: the original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

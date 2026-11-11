@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "broadcast-silent",
+  "description": "A speed packet to the broadcast address 0: no reply on either channel.",
+  "feature": "silence",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Every vehicle decoder on the track receives the profile's speed instruction ($SPD): by default speed 20 forward in 128 steps, the speed the runner's default drive keeps loco 3 at, or a stop. With another drive setting a loco changes speed until the station's next refresh.",
+  "steps": [
+    {
+      "id": "broadcast-silent-01",
+      "name": "broadcast speed packet: no reply on either channel",
+      "send": {
+        "packet": "00 $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "no reply to a command sent to the broadcast address 0"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3, Table 4",
+          "item": "address 0: no data in channel 1"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

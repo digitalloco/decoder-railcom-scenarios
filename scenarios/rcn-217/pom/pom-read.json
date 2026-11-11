@@ -1,0 +1,121 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-read",
+  "description": "POM read of CV8, CV7, CV17, CV18 and CV29, each sent once: the first reply may be two ACKs, the value (ID 0) must follow in a later cutout to the same address.",
+  "feature": "pom",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The decoder must keep being addressed for a late reply to arrive (RCN-217 5.1.1); the controller's own refresh of the loco does that, or the watching steps' packets. Read only; no CV is written.",
+  "steps": [
+    {
+      "id": "pom-read-01",
+      "name": "read CV8: value in channel 2",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "ID 0 with the CV value, possibly in a later cutout, within 0.5 s"
+        }
+      ],
+      "level": "mandatory",
+      "note": "The standard's limit is 0.5 s, not a cutout count; ten cutouts to one running loco is of that order on the bench station. Version 1 does not time it. {DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    },
+    {
+      "id": "pom-read-02",
+      "name": "read CV7: the value, perhaps after two ACKs",
+      "send": {
+        "packet": "$A E4 06 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "two ACKs may come first, the value after any later command"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-03",
+      "name": "read CV17: long address, high byte",
+      "send": {
+        "packet": "$A E4 10 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-217 5.1.1 has a decoder answer a read of any CV it has, and RCN-225 marks this CV mandatory (type M); the step is advisory in this version. Read here, outside any DCC-A scenario, so that a missing answer does not stop the steps after it. {DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    },
+    {
+      "id": "pom-read-04",
+      "name": "read CV18: long address, low byte",
+      "send": {
+        "packet": "$A E4 11 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-217 5.1.1 has a decoder answer a read of any CV it has, and RCN-225 marks this CV mandatory (type M); the step is advisory in this version. Read here, outside any DCC-A scenario, so that a missing answer does not stop the steps after it. {DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    },
+    {
+      "id": "pom-read-05",
+      "name": "read CV29: configuration, whose bit 5 says whether CV17 and CV18 are in use",
+      "send": {
+        "packet": "$A E4 1C 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-217 5.1.1 has a decoder answer a read of any CV it has, and RCN-225 marks this CV mandatory (type M); the step is advisory in this version. Read here, outside any DCC-A scenario, so that a missing answer does not stop the steps after it. {DG} matches the datagrams around it whole, so the ID is not found inside another datagram."
+    }
+  ]
+}

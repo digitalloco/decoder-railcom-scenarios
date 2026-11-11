@@ -1,0 +1,900 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-station-series",
+  "description": "Twenty changes of station ID in a row, the session unchanged, each followed by an assign: each new station must draw a fresh logon.",
+  "feature": "dcca",
+  "depth": "full",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. The twenty station IDs are fixed and differ from each other and from any the runner draws, so each is a change from the one before. Each repeated step cites its clause once; the second clause of the first assign (RCN-218 4.2, the ID13 content) and of the first speed packet (RCN-217 5.2, a DCC-A address in channel 1 like a basic one) holds for every repeat.",
+  "steps": [
+    {
+      "id": "dcca-station-series-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-03",
+      "name": "LOGON_ENABLE NOW from new station 1111, same session: ID15",
+      "send": {
+        "packet": "FE FF 11 11 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-04",
+      "name": "LOGON_ASSIGN under station 1111: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-05",
+      "name": "LOGON_ENABLE NOW from new station 1222, same session: ID15",
+      "send": {
+        "packet": "FE FF 12 22 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-06",
+      "name": "LOGON_ASSIGN under station 1222: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-07",
+      "name": "LOGON_ENABLE NOW from new station 1333, same session: ID15",
+      "send": {
+        "packet": "FE FF 13 33 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-08",
+      "name": "LOGON_ASSIGN under station 1333: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-09",
+      "name": "LOGON_ENABLE NOW from new station 1444, same session: ID15",
+      "send": {
+        "packet": "FE FF 14 44 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-10",
+      "name": "LOGON_ASSIGN under station 1444: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-11",
+      "name": "LOGON_ENABLE NOW from new station 1555, same session: ID15",
+      "send": {
+        "packet": "FE FF 15 55 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-12",
+      "name": "LOGON_ASSIGN under station 1555: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-13",
+      "name": "LOGON_ENABLE NOW from new station 1666, same session: ID15",
+      "send": {
+        "packet": "FE FF 16 66 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-14",
+      "name": "LOGON_ASSIGN under station 1666: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-15",
+      "name": "LOGON_ENABLE NOW from new station 1777, same session: ID15",
+      "send": {
+        "packet": "FE FF 17 77 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-16",
+      "name": "LOGON_ASSIGN under station 1777: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-17",
+      "name": "LOGON_ENABLE NOW from new station 1888, same session: ID15",
+      "send": {
+        "packet": "FE FF 18 88 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-18",
+      "name": "LOGON_ASSIGN under station 1888: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-19",
+      "name": "LOGON_ENABLE NOW from new station 1999, same session: ID15",
+      "send": {
+        "packet": "FE FF 19 99 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-20",
+      "name": "LOGON_ASSIGN under station 1999: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-21",
+      "name": "LOGON_ENABLE NOW from new station 1AAA, same session: ID15",
+      "send": {
+        "packet": "FE FF 1A AA $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-22",
+      "name": "LOGON_ASSIGN under station 1AAA: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-23",
+      "name": "LOGON_ENABLE NOW from new station 1BBB, same session: ID15",
+      "send": {
+        "packet": "FE FF 1B BB $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-24",
+      "name": "LOGON_ASSIGN under station 1BBB: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-25",
+      "name": "LOGON_ENABLE NOW from new station 1CCC, same session: ID15",
+      "send": {
+        "packet": "FE FF 1C CC $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-26",
+      "name": "LOGON_ASSIGN under station 1CCC: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-27",
+      "name": "LOGON_ENABLE NOW from new station 1DDD, same session: ID15",
+      "send": {
+        "packet": "FE FF 1D DD $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-28",
+      "name": "LOGON_ASSIGN under station 1DDD: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-29",
+      "name": "LOGON_ENABLE NOW from new station 1EEE, same session: ID15",
+      "send": {
+        "packet": "FE FF 1E EE $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-30",
+      "name": "LOGON_ASSIGN under station 1EEE: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-31",
+      "name": "LOGON_ENABLE NOW from new station 1FFF, same session: ID15",
+      "send": {
+        "packet": "FE FF 1F FF $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-32",
+      "name": "LOGON_ASSIGN under station 1FFF: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-33",
+      "name": "LOGON_ENABLE NOW from new station 2110, same session: ID15",
+      "send": {
+        "packet": "FE FF 21 10 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-34",
+      "name": "LOGON_ASSIGN under station 2110: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-35",
+      "name": "LOGON_ENABLE NOW from new station 2221, same session: ID15",
+      "send": {
+        "packet": "FE FF 22 21 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-36",
+      "name": "LOGON_ASSIGN under station 2221: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-37",
+      "name": "LOGON_ENABLE NOW from new station 2332, same session: ID15",
+      "send": {
+        "packet": "FE FF 23 32 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-38",
+      "name": "LOGON_ASSIGN under station 2332: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-39",
+      "name": "LOGON_ENABLE NOW from new station 2443, same session: ID15",
+      "send": {
+        "packet": "FE FF 24 43 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-40",
+      "name": "LOGON_ASSIGN under station 2443: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-41",
+      "name": "LOGON_ENABLE NOW from new station 2554, same session: ID15",
+      "send": {
+        "packet": "FE FF 25 54 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a decoder that sees a change of station at LOGON_ENABLE must log on again"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-series-42",
+      "name": "LOGON_ASSIGN under station 2554: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

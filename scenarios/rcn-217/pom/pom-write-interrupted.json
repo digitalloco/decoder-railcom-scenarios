@@ -1,0 +1,199 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-write-interrupted",
+  "description": "Two copies of a POM byte write with another packet to the decoder between them must not change the CV: RCN-214 says any other packet to the same decoder before the second copy cancels the write. The benign CV is read before and after; the original is always written back.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false
+  },
+  "notes": "The decoder profile's benign_cv must accept any value from 0 to 255 and its value must change nothing the decoder does. The copies write 0x55; if the CV already holds 0x55 the vector proves nothing. The interrupting packet is an acknowledgement request to the run address, sent by the scenario itself so that the vector does not depend on what else the station sends between steps. CV28 bits 0 and 1 set (both channels on) and bit 2 clear (no dynamic channel 1 use); the decoder profile must state cv28_bit2.",
+  "steps": [
+    {
+      "id": "pom-write-interrupted-01",
+      "name": "read the benign CV: its original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-interrupted-02",
+      "name": "read the benign CV again: the same value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-interrupted-03",
+      "name": "first copy of byte write 0x55: not answered with 0x55",
+      "send": {
+        "packet": "$A $BWR 55",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,55}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 5,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2.4",
+          "item": "two identical packets are required before the decoder may change a CV"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "before the write takes effect: ACKs or an unrelated message"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory for the reason given in pom-write-single-copy: the old value after a first copy is tolerated by 5.1.2; the read after the second copy is the proof."
+    },
+    {
+      "id": "pom-write-interrupted-04",
+      "name": "acknowledgement request between the copies: answered",
+      "send": {
+        "packet": "$A 0F",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2.4",
+          "item": "any other packet to the same decoder before the second identical packet makes the write invalid"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder answers in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-interrupted-05",
+      "name": "second copy of byte write 0x55 after the interruption: not answered with 0x55",
+      "send": {
+        "packet": "$A $BWR 55",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,55}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 5,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2.4",
+          "item": "any other packet to the same decoder before the second identical packet makes the write invalid"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory for the same reason as the first copy. A value of 0x55 here means the decoder counted the two copies across the interrupting packet."
+    },
+    {
+      "id": "pom-write-interrupted-06",
+      "name": "read back: still the original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2.4",
+          "item": "any other packet to the same decoder before the second identical packet makes the write invalid"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-interrupted-07",
+      "name": "write the original value back: answered with it",
+      "send": {
+        "packet": "$A $BWR $V",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "pom-write-interrupted-08",
+      "name": "read back: the original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

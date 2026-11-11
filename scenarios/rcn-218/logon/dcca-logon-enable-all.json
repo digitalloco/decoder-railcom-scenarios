@@ -1,0 +1,66 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-logon-enable-all",
+  "description": "LOGON_ENABLE ALL draws an ID15 within the backoff a decoder may first apply.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with LOGON_ENABLE ALL on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state.",
+  "steps": [
+    {
+      "id": "dcca-logon-enable-all-01",
+      "name": "LOGON_ENABLE ALL, ten times: ID15 to one of them",
+      "send": {
+        "packet": "FE FC $ZID $S",
+        "repeat": 10
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "ALL: every decoder may answer, subject to backoff"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.2",
+          "item": "backoff: the first count is drawn from 0 to 7"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Up to seven packets may be skipped for the backoff, so ten leave room."
+    },
+    {
+      "id": "dcca-logon-enable-all-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

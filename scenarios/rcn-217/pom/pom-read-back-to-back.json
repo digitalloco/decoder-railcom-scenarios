@@ -1,0 +1,223 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-read-back-to-back",
+  "description": "POM reads of CV7, CV8 and CV29 sent in quick succession, two copies each: every reply carries the value of the CV its own command named, never the value of the command before it.",
+  "feature": "pom",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Read only. The first six steps read each CV slowly, twice, and capture the values; the last four read the same CVs back to back with two copies each and expect each reply to match its own CV. A reply that lags one command behind would carry the previous CV's value. CV7 (version), CV8 (maker) and CV29 (configuration) differ from one another on almost every decoder; if two of the captured values happen to be equal, a lag between those two reads would not show, which the captured values make plain.",
+  "steps": [
+    {
+      "id": "pom-read-back-to-back-01",
+      "name": "read CV7 slowly: captured",
+      "send": {
+        "packet": "$A E4 06 00",
+        "repeat": 1
+      },
+      "capture": "cv:V7",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-02",
+      "name": "read CV8 slowly: captured",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "capture": "cv:V8",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-03",
+      "name": "read CV29 slowly: captured",
+      "send": {
+        "packet": "$A E4 1C 00",
+        "repeat": 1
+      },
+      "capture": "cv:V29",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-04",
+      "name": "read CV7 again: the same value",
+      "send": {
+        "packet": "$A E4 06 00",
+        "repeat": 1
+      },
+      "capture": "cv:V7",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-05",
+      "name": "read CV8 again: the same value",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "capture": "cv:V8",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-06",
+      "name": "read CV29 again: the same value",
+      "send": {
+        "packet": "$A E4 1C 00",
+        "repeat": 1
+      },
+      "capture": "cv:V29",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-07",
+      "name": "read CV7, two copies, straight after: CV7's value",
+      "send": {
+        "packet": "$A E4 06 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V7}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2",
+          "item": "the CV named by the command is the one read"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value of that CV"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-08",
+      "name": "read CV8, two copies, straight after: CV8's value in the window",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V8}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value of that CV"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-09",
+      "name": "read CV29, two copies, straight after: CV29's value in the window",
+      "send": {
+        "packet": "$A E4 1C 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V29}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value of that CV"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-read-back-to-back-10",
+      "name": "read CV7 once more, two copies: CV7's value in the window",
+      "send": {
+        "packet": "$A E4 06 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V7}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value of that CV"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

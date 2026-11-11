@@ -1,0 +1,209 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-short-form-single-copy",
+  "description": "One copy of the short-form write of CV31 and CV32 must not change them: RCN-214 says the pair writes need two identical packets like the long form. CV31 and CV32 are read before and after and always written back.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The single copy writes CV31 = 0, CV32 = 254, the capability page pointer, which is harmless if it did take. If the pointer already holds 0 and 254 the vector proves nothing. CV31 and CV32 are read twice first and always written back with two ordinary POM writes, even after a failed step; if either cannot be read, nothing is written.",
+  "steps": [
+    {
+      "id": "pom-short-form-single-copy-01",
+      "name": "read CV31: its original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-short-form-single-copy-02",
+      "name": "read CV31 again: the same value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-short-form-single-copy-03",
+      "name": "read CV32: its original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-short-form-single-copy-04",
+      "name": "read CV32 again: the same value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "pom-short-form-single-copy-05",
+      "name": "one copy of short-form write CV31 = 0, CV32 = 254: not answered with the pair",
+      "send": {
+        "packet": "$A F5 00 FE",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,00}{SYM:0,FE}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 5,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "3.2",
+          "item": "short form CV31/CV32 also needs two identical packets"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.3.2",
+          "item": "the short-form write of CV31 and CV32 is answered with two ID 0 datagrams, CV31 first, in one channel 2"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: the short form is optional, and a decoder that offers it may answer a first copy with the old pair as 5.1.2 tolerates for the long form. Only the new pair here would show one copy was acted on; the reads that follow are the proof."
+    },
+    {
+      "id": "pom-short-form-single-copy-06",
+      "name": "read CV31: still the original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "3.2",
+          "item": "KKKK = 0101: two identical packets are required before the decoder may replace the CVs"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-short-form-single-copy-07",
+      "name": "read CV32: still the original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "3.2",
+          "item": "KKKK = 0101: two identical packets are required before the decoder may replace the CVs"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-short-form-single-copy-08",
+      "name": "write CV31 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1E $P31",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "pom-short-form-single-copy-09",
+      "name": "write CV32 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1F $P32",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

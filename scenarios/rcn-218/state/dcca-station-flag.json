@@ -1,0 +1,129 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-station-flag",
+  "description": "Changeflag F0: after this station clears the flags, a logon at a station with another ID must report F0 set, because the last clear was done elsewhere.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state; the runner's second station ID is used for the change of station.",
+  "steps": [
+    {
+      "id": "dcca-station-flag-01",
+      "name": "LOGON_ENABLE NOW from the first station: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-flag-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-flag-03",
+      "name": "SELECT Set decoder status at the first station, clear changeflags: ID13",
+      "send": {
+        "packet": "FE D$MH $ML $UID FB FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.4",
+          "item": "clears the changeflags; answered with ID13"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "the decoder remembers the station ID of the station that cleared"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-flag-04",
+      "name": "LOGON_ENABLE NOW from the second station: ID15",
+      "send": {
+        "packet": "FE FF $ZID2 $S",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "7.1",
+          "item": "a change of station at the next LOGON_ENABLE means a fresh logon"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-station-flag-05",
+      "name": "LOGON_ASSIGN at the second station: ID13 with F0 set",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}",
+        "compare": {
+          "what": "changeflags",
+          "op": "bits_set",
+          "value": "01"
+        }
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "F0: the last clear of the changeflags was done at a station with another ID"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: F0 is defined by the station ID the decoder stored at the clear, and 4.2 does not say when the comparison is made; at the LOGON_ASSIGN is the plain reading. (U-37)"
+    }
+  ]
+}

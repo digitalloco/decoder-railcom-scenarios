@@ -1,0 +1,233 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-assign-reserved",
+  "description": "U-17: LOGON_ASSIGN with address values Annex D does not give a vehicle decoder, a reserved range, the firmware-update marker and an accessory address. Annex D does not say what the decoder does with them; each assign records whether it was refused or acted on, and a speed packet shows whether the decoder stayed at its run address.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. No CV is written; the last step assigns the run address back in any case. Readings for U-17: A, an assign outside the vehicle ranges is refused with eight NACKs or ignored; B, it is acted on and answered with ID13.",
+  "steps": [
+    {
+      "id": "dcca-assign-reserved-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-reserved-02",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-reserved-03",
+      "name": "LOGON_ASSIGN to the reserved range A13..A8 = 0x39: no ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID F9 00 $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "(?:{NACK}{8})?"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "Annex D",
+          "item": "A13..A8 = 0x39 to 0x3E reserved"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "a registration not accepted is answered with eight NACKs"
+        }
+      ],
+      "level": "advisory",
+      "uncertainty": {
+        "id": "U-17",
+        "pass": "A: an assign to a reserved range is refused or ignored",
+        "miss": "B: an assign to a reserved range is acted on"
+      },
+      "note": "Advisory: Annex D reserves the value without saying what a decoder does with it. Silence and eight NACKs pass; an ID13 would mean the decoder took an address it cannot be driven at."
+    },
+    {
+      "id": "dcca-assign-reserved-04",
+      "name": "speed packet to the run address after the reserved assign: still answered there",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "the active address in channel 1"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder answers in channel 2"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "dcca-assign-reserved-05",
+      "name": "LOGON_ASSIGN to the firmware-update marker A13..A8 = 0x3F: no ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID FF 00 $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "(?:{NACK}{8})?"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "Annex D",
+          "item": "A13..A8 = 0x3F: the decoder is in firmware-update mode; not an address"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "5.1",
+          "item": "0x3F in the wish address high bits marks update mode"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: 0x3F is defined as something a decoder reports, not something a station assigns; what a decoder does when it is assigned is not stated. An ID13 would be a reading the working group should rule on.",
+      "uncertainty": {
+        "id": "U-17",
+        "pass": "A: an assign to the update marker is refused or ignored",
+        "miss": "B: an assign to the update marker is acted on"
+      }
+    },
+    {
+      "id": "dcca-assign-reserved-06",
+      "name": "speed packet to the run address after the update-marker assign: still answered there",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "the active address in channel 1"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "dcca-assign-reserved-07",
+      "name": "LOGON_ASSIGN to extended accessory address 5 (A13..A8 = 0x28): no ID13 from a vehicle decoder",
+      "send": {
+        "packet": "FE E$MH $ML $UID E8 05 $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "(?:{NACK}{8})?"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "Annex D",
+          "item": "A13..A8 = 0x28 to 0x2F: extended accessory decoder, linear address A10..A0"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: Annex D gives the ranges by decoder kind without saying that a vehicle decoder must refuse an accessory one.",
+      "uncertainty": {
+        "id": "U-17",
+        "pass": "A: an assign to an accessory address is refused or ignored by a vehicle decoder",
+        "miss": "B: an assign to an accessory address is acted on"
+      }
+    },
+    {
+      "id": "dcca-assign-reserved-08",
+      "name": "speed packet to the run address after the accessory assign: still answered there",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "the active address in channel 1"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "dcca-assign-reserved-09",
+      "name": "LOGON_ASSIGN back to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

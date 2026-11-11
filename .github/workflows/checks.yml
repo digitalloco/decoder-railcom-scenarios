@@ -1,0 +1,26 @@
+# Host-only checks: no command station, no decoder. The scenarios are
+# validated, the offline tests run against a scripted controller, and
+# the clause index must be current.
+name: checks
+
+on: [push, pull_request]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e '.[dev]'
+      - run: ruff format --check src tests run_scenarios.py
+      - run: ruff check src tests run_scenarios.py
+      - run: mypy src tests run_scenarios.py
+      - run: pytest -q
+      - run: decoder-railcom --check scenarios/
+      - run: python -m decoder_railcom.clause_index scenarios docs/clause-index.md && git diff --exit-code docs/clause-index.md
+      - run: python -m decoder_railcom.catalogue scenarios docs/catalogue.md && git diff --exit-code docs/catalogue.md

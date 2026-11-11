@@ -1,0 +1,115 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "xf3-encoding",
+  "description": "Tentative, U-01: which packet starts CV-Auto. RCN-217 5.7 prints XF3 on and XF3 off both as 1101-1101 0000-0011; by RCN-212 2.3.5 the state bit is bit 7 of the second byte, so on is 1101-1101 1000-0011. Reading A: on is DD 83 as RCN-212 says. Reading B: DD 03 as printed starts the stream.",
+  "feature": "cvauto",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "Sends DD 03 first and watches twenty cutouts for ID 12, then DD 83 and watches again, then DD 03 in any case to leave the stream off under reading A. Under reading B there is no distinct off packet, so the last step may start the stream again; cv-auto-stream, run later, sends DD 03 too. Nothing is written. A decoder without CV-Auto gives no reading.",
+  "steps": [
+    {
+      "id": "xf3-encoding-01",
+      "name": "DD 03, XF3 as printed: answered",
+      "send": {
+        "packet": "$A DD 03",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 on printed as 1101-1101 0000-0011; answered with ACK or any spontaneous datagram"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xf3-encoding-02",
+      "name": "the next twenty cutouts: a CV-Auto datagram after DD 03",
+      "expect": {
+        "ch2": "{DG}*{SYM:12,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "after XF3 on the decoder sends all its CVs, one per cutout, when addressed"
+        }
+      ],
+      "level": "optional",
+      "note": "Looks for ID 12 only. A decoder that sends CV-Auto on ID 4, as the 5.7 figure draws it (U-02), gives no reading here.",
+      "uncertainty": {
+        "id": "U-01",
+        "pass": "B: 1101-1101 0000-0011 as printed in 5.7 starts CV-Auto"
+      }
+    },
+    {
+      "id": "xf3-encoding-03",
+      "name": "DD 83, XF3 on by RCN-212: answered",
+      "send": {
+        "packet": "$A DD 83",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.3.5",
+          "item": "binary state control short form: 1101-1101 DLLL-LLLL, D the state"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "xf3-encoding-04",
+      "name": "the next twenty cutouts: a CV-Auto datagram after DD 83",
+      "expect": {
+        "ch2": "{DG}*{SYM:12,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "after XF3 on the decoder sends all its CVs, one per cutout, when addressed"
+        }
+      ],
+      "level": "optional",
+      "note": "Looks for ID 12 only. A decoder that sends CV-Auto on ID 4, as the 5.7 figure draws it (U-02), gives no reading here.",
+      "uncertainty": {
+        "id": "U-01",
+        "pass": "A: XF3 on is 1101-1101 1000-0011 by RCN-212 and starts CV-Auto"
+      }
+    },
+    {
+      "id": "xf3-encoding-05",
+      "name": "DD 03, XF3 off by RCN-212: answered",
+      "send": {
+        "packet": "$A DD 03",
+        "repeat": 2
+      },
+      "always": true,
+      "expect": {
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.7",
+          "item": "XF3 off stops the sending of CVs"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

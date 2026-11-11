@@ -1,0 +1,74 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "track-search",
+  "description": "Track search: XF2 off to address 0 after a power cut, answered in channel 2 with the address and ID 14, the time since power returned.",
+  "feature": "search",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Cuts the track power, so the decoder loses any DCC-A session; a later scenario logs on again.",
+  "steps": [
+    {
+      "id": "track-search-01",
+      "name": "XF2 off after a 1.5 s power cut: address and ID 14 in channel 2",
+      "power_cut_ms": 1500,
+      "send": {
+        "packet": "00 DD 02",
+        "repeat": 15
+      },
+      "expect": {
+        "ch2": "{SYM:1,*}{SYM:2,*}{SYM:14,*}"
+      },
+      "cutout_window": 15,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.3",
+          "item": "after a power break, some XF2 off packets to address 0 are answered with the address and the time"
+        }
+      ],
+      "level": "optional",
+      "note": "The search is optional, and a decoder answers only some of the packets, about one in eight on one decoder, so each burst may draw nothing; three bursts of 15 put 45 packets inside the 30 s after power returns. A pass in any burst shows the feature. The pattern does not check which address came back."
+    },
+    {
+      "id": "track-search-02",
+      "name": "XF2 off, second burst: address and ID 14 in channel 2",
+      "send": {
+        "packet": "00 DD 02",
+        "repeat": 15
+      },
+      "expect": {
+        "ch2": "{SYM:1,*}{SYM:2,*}{SYM:14,*}"
+      },
+      "cutout_window": 15,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.3",
+          "item": "after a power break, some XF2 off packets to address 0 are answered with the address and the time"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "track-search-03",
+      "name": "XF2 off, third burst: address and ID 14 in channel 2",
+      "send": {
+        "packet": "00 DD 02",
+        "repeat": 15
+      },
+      "expect": {
+        "ch2": "{SYM:1,*}{SYM:2,*}{SYM:14,*}"
+      },
+      "cutout_window": 15,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.3",
+          "item": "after a power break, some XF2 off packets to address 0 are answered with the address and the time"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

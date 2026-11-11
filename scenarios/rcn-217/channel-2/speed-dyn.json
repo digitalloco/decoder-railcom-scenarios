@@ -1,0 +1,65 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "speed-dyn",
+  "description": "A speed command to the vehicle decoder: its address on channel 1, an acknowledgement on channel 2, and dynamic variables if it sends them.",
+  "feature": "ch2",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false
+  },
+  "notes": "CV28 bits 0 and 1 set (channels 1 and 2 enabled); CV28 bit 2 (dynamic channel 1) clear. The decoder profile must state cv28_bit2.",
+  "steps": [
+    {
+      "id": "speed-dyn-01",
+      "name": "speed packet: address on channel 1, channel 2 acknowledged",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "address in channel 1 after every packet to a vehicle decoder"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder must always acknowledge in channel 2"
+        }
+      ],
+      "level": "mandatory",
+      "note": "A non-command-related datagram counts as the acknowledgement (Table 6, \"command related\"), so any whole datagrams, or ACKs, pass; {DG}+ matches datagram by datagram, so a cut-short one does not."
+    },
+    {
+      "id": "speed-dyn-02",
+      "name": "dynamic variables in channel 2",
+      "expect": {
+        "ch2": "(?:{DYN:*}){1,2}{ACK}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "DYN, one or two 18-bit datagrams; the decoder chooses which"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3",
+          "item": "the data channel may be filled up to 36 bits with ACK"
+        }
+      ],
+      "level": "optional",
+      "note": "DYN is optional for vehicle decoders (Table 6), so its absence is ABSENT, no fault. ACK fill after the datagrams is allowed by section 3.",
+      "feature": "dyn"
+    }
+  ]
+}

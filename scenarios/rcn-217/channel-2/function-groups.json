@@ -1,0 +1,145 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "function-groups",
+  "description": "Function group packets F0 to F28: the address in channel 1 and an answer in channel 2 after each.",
+  "feature": "ch2",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false
+  },
+  "notes": "Every function is switched off, which may turn off the loco's lights. CV28 bits 0 and 1 set (both channels on) and bit 2 clear (no dynamic channel 1 use); the decoder profile must state cv28_bit2.",
+  "steps": [
+    {
+      "id": "function-groups-01",
+      "name": "function group, F0 to F4 off: address in channel 1, channel 2 answered",
+      "send": {
+        "packet": "$A 80",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "a vehicle decoder sends its address in channel 1 after every packet to a vehicle decoder"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "the addressed decoder always answers in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "function-groups-02",
+      "name": "function group, F5 to F8 off: address in channel 1, channel 2 answered",
+      "send": {
+        "packet": "$A B0",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "a vehicle decoder sends its address in channel 1 after every packet to a vehicle decoder"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "the addressed decoder always answers in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "function-groups-03",
+      "name": "function group, F9 to F12 off: address in channel 1, channel 2 answered",
+      "send": {
+        "packet": "$A A0",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "a vehicle decoder sends its address in channel 1 after every packet to a vehicle decoder"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "the addressed decoder always answers in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "function-groups-04",
+      "name": "function group, F13 to F20 off: address in channel 1, channel 2 answered",
+      "send": {
+        "packet": "$A DE 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "a vehicle decoder sends its address in channel 1 after every packet to a vehicle decoder"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "the addressed decoder always answers in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "function-groups-05",
+      "name": "function group, F21 to F28 off: address in channel 1, channel 2 answered",
+      "send": {
+        "packet": "$A DF 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}",
+        "ch2": "{DG}+"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "a vehicle decoder sends its address in channel 1 after every packet to a vehicle decoder"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "the addressed decoder always answers in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

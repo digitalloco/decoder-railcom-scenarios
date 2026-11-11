@@ -1,0 +1,106 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "reserved-address-silence",
+  "description": "Packets to the reserved first bytes 232 and 252, to 253 and to 255 when not idle: no vehicle decoder answers them.",
+  "feature": "silence",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "A vehicle decoder that does not use RailComPlus or XDCC.",
+  "steps": [
+    {
+      "id": "reserved-address-silence-01",
+      "name": "packet to reserved address 232: silent",
+      "send": {
+        "packet": "E8 $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3, Table 4",
+          "item": "232 to 252 are reserved, with no data in channel 1"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3",
+          "item": "only the addressed decoder may send in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "reserved-address-silence-02",
+      "name": "packet to reserved address 252: silent",
+      "send": {
+        "packet": "FC $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3, Table 4",
+          "item": "232 to 252 are reserved, with no data in channel 1"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "reserved-address-silence-03",
+      "name": "packet to address 253: channel 1 silent",
+      "send": {
+        "packet": "FD 00 00 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3, Table 4",
+          "item": "253: no data in channel 1; replies follow S-9.2.1.1"
+        }
+      ],
+      "level": "mandatory",
+      "note": "Channel 2 is not checked: replies to 253 belong to NMRA S-9.2.1.1."
+    },
+    {
+      "id": "reserved-address-silence-04",
+      "name": "packet to 255 that is not idle: silent",
+      "send": {
+        "packet": "FF 01 00 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3, Table 4",
+          "item": "255 with a first data byte other than 0 belongs to RailComPlus"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: a decoder that speaks RailComPlus may answer with ID 14 or 15."
+    }
+  ]
+}

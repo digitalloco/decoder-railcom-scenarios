@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "reply-soak",
+  "description": "Five thousand cutouts after packets to the decoder's own address, every one carrying something in channel 2: a soak of the rule that the addressed decoder always answers.",
+  "feature": "ch2",
+  "depth": "full",
+  "status": "firm",
+  "slow": true,
+  "decoder": "vehicle",
+  "notes": "One step, 5,000 cutouts, about a minute on the bench. The station keeps sending packets to the decoder's address (the runner's drive setting) so the window fills; the step counts only cutouts after packets to that address. Every such cutout must hold at least one datagram or an acknowledgement in channel 2 (RCN-217 3.1 and 4.1); one silent cutout fails the step and its position is in the detail line. The vectors file keeps all 5,000 cutouts. A full-layer run is the place for this; the triage scenario speed-dyn checks the same rule on two cutouts. CV28 bit 1 set (channel 2 on).",
+  "steps": [
+    {
+      "id": "reply-soak-01",
+      "name": "speed packets: channel 2 answered in every one of 5,000 own cutouts",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}+",
+        "match": "all"
+      },
+      "cutout_window": 5000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3.1",
+          "item": "the addressed decoder answers in channel 2"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "4.1",
+          "item": "every packet to the decoder's address answered, an ACK at least"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

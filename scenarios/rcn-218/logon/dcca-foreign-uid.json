@@ -1,0 +1,125 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-foreign-uid",
+  "description": "SELECT and LOGON_ASSIGN with another decoder's unique ID: no reply, and no move.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. The foreign unique ID is ours with every bit inverted; the profile's long_address must be free.",
+  "steps": [
+    {
+      "id": "dcca-foreign-uid-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-foreign-uid-02",
+      "name": "SELECT Read ShortInfo to a foreign unique ID: no reply",
+      "send": {
+        "packet": "FE D$MH $ML $UIDX FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "SELECT is evaluated only by the decoder whose unique ID it names"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-foreign-uid-03",
+      "name": "LOGON_ASSIGN of the long address to a foreign unique ID: no reply",
+      "send": {
+        "packet": "FE E$MH $ML $UIDX $LAT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "LOGON_ASSIGN is evaluated only by the decoder whose unique ID it names"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-foreign-uid-04",
+      "name": "speed packet to the long address: channel 2 silent",
+      "send": {
+        "packet": "$L $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 2,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "3",
+          "item": "only the addressed decoder may send in channel 2"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-foreign-uid-05",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "4.2",
+          "item": "ID13 decoder state"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

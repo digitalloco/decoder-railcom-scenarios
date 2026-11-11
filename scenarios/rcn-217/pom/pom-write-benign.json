@@ -1,0 +1,176 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "pom-write-benign",
+  "description": "POM byte write and bit write on a CV whose value does not matter, each answered with the value after the write; the original value is put back.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The decoder profile's benign_cv must accept any value from 0 to 255 and its value must change nothing the decoder does, such as a user identification CV. The scenario writes 0x55, then clears bit 0, and always writes the original back, even after a failed step; if the original cannot be read, nothing is written.",
+  "steps": [
+    {
+      "id": "pom-write-benign-01",
+      "name": "read the benign CV: its original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-benign-02",
+      "name": "read the benign CV again: the same value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "capture": "cv:V",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-benign-03",
+      "name": "byte write 0x55: answered with 0x55",
+      "send": {
+        "packet": "$A $BWR 55",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,55}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-benign-04",
+      "name": "read back: 0x55",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,55}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-benign-05",
+      "name": "bit write, clear bit 0: answered with the whole byte, 0x54",
+      "send": {
+        "packet": "$A $BBIT F0",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,54}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.3",
+          "item": "a POM bit write is answered with the whole byte after the write"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-benign-06",
+      "name": "read back: 0x54",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,54}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "pom-write-benign-07",
+      "name": "write the original value back: answered with it",
+      "send": {
+        "packet": "$A $BWR $V",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "pom-write-benign-08",
+      "name": "read back: the original value",
+      "send": {
+        "packet": "$A $BRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$V}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

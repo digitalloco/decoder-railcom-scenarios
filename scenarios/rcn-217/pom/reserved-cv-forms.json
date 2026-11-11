@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "reserved-cv-forms",
+  "description": "Reserved forms of the CV access instructions: the long form and XPOM with KK = 00, and the short form with KKKK = 0000 and 0001. None may be answered with a CV value (ID 0).",
+  "feature": "pom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Whether anything was written cannot be checked, since a reserved form names no CV in any defined way; the check is only that no ID 0 value comes back. CV access instructions are exempt from the acknowledgement rule of RCN-212 2.1, so silence passes too.",
+  "steps": [
+    {
+      "id": "reserved-cv-forms-01",
+      "name": "long form KK = 00 on CV8: no ID 0 reply",
+      "send": {
+        "packet": "$A E0 07 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,*}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "2.2",
+          "item": "KK = 00 reserved"
+        },
+        {
+          "document": "RCN-212 2025-11-24",
+          "clause": "2.1",
+          "item": "CV access instructions are excepted from the acknowledgement rule"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: the standard says what KK = 00 is not, not what a decoder does with it. An ID 0 value would mean the decoder read the instruction as a POM. RCN-214 1.2 has decoders ignore every command they do not support; the step is advisory in this version."
+    },
+    {
+      "id": "reserved-cv-forms-02",
+      "name": "XPOM KK = 00 on CV8: no ID 0 or XPOM reply",
+      "send": {
+        "packet": "$A E0 00 00 07",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,*}|{SYM:8,*}|{SYM:9,*}|{SYM:10,*}|{SYM:11,*}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "XPOM KK = 00 reserved"
+        }
+      ],
+      "level": "advisory",
+      "note": "RCN-214 1.2 has decoders ignore every command they do not support; the step is advisory in this version."
+    },
+    {
+      "id": "reserved-cv-forms-03",
+      "name": "short form KKKK = 0000: no ID 0 reply",
+      "send": {
+        "packet": "$A F0 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,*}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "3.2",
+          "item": "KKKK = 0000 must not be used"
+        }
+      ],
+      "level": "advisory",
+      "note": "RCN-214 1.2 has decoders ignore every command they do not support; the step is advisory in this version."
+    },
+    {
+      "id": "reserved-cv-forms-04",
+      "name": "short form KKKK = 0001: no ID 0 reply",
+      "send": {
+        "packet": "$A F1 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "(?:(?!{SYM:0,*}){DG})*",
+        "match": "all"
+      },
+      "cutout_window": 3,
+      "cites": [
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "3.2",
+          "item": "the remaining KKKK values are reserved"
+        }
+      ],
+      "level": "advisory",
+      "note": "RCN-214 1.2 has decoders ignore every command they do not support; the step is advisory in this version."
+    }
+  ]
+}

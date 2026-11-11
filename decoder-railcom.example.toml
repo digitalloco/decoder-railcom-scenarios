@@ -1,0 +1,71 @@
+# Configuration for the decoder-railcom runner.
+#
+# Copy this file to decoder-railcom.toml (git-ignored) and edit it. The
+# runner reads ./decoder-railcom.toml, or the file given with --config.
+# Command-line options override what is here. See docs/running.md,
+# "Running the harness".
+
+[controller]
+# The driver for the command station (src/decoder_railcom/drivers/).
+# A ZIMO KLUG on USB: "host" is its serial device (/dev/ttyACM0 on
+# Linux, /dev/cu.usbmodem... on macOS, COM3 on Windows). The driver
+# keeps the loco refreshed itself, so "drive" is the address it
+# sends to between scenario packets.
+driver = "zimo-klug"
+host = "/dev/ttyACM0"
+# A loco the station keeps running before and after the run, as
+# "ADDR:SPEED", or "none" to leave the track alone.
+drive = "3:20"
+# The DCC-EX driver needs a bench build of CommandStation-EX with a
+# RailCom reader that is in no release (docs/controllers.md).
+# driver = "dccex-tcp"
+# host = "192.168.1.50"
+# port = 2560
+
+# A CV read, or a restore write in an always step, that drew no
+# matching reply is sent again as `repeat` back-to-back copies, up to
+# `max_retries` times. The step keeps the
+# verdict of its own single send; retries are recorded beside it and
+# listed in the summary (docs/scenario-format.md, "Retries"). Leave
+# the table out for the defaults; max_retries = 0 turns retries off.
+[retry]
+max_retries = 1
+repeat = 3
+
+# One table per decoder under test, picked with --decoder NAME; with
+# only one, it is picked without being named.
+[decoder.example]
+maker = "Maker"
+model = "Model"
+firmware = "1.0"
+# The decoder's own vehicle address.
+address = 3
+# A vehicle address no decoder on the track uses (empty-address).
+empty_address = 99
+# A long address, 128 to 10239, no decoder on the track uses, for the
+# temporary DCC-A assign of dcca-assign-long-address. No CV is written.
+long_address = 1234
+# A CV that accepts any value 0 to 255 and whose value changes nothing,
+# such as a user identification CV (RCN-225). pom-write-benign writes
+# it and puts the original back. Leave out to skip that scenario.
+benign_cv = 105
+# The speed instruction for every speed packet a scenario sends: "3F 95"
+# (the default) is speed 20 forward in 128 steps; "3F 80" stops, for a
+# run that must not move anything. Pair it with drive = "ADDR:0".
+# speed = "3F 80"
+# The decoder's DCC-A identity, "maker:uid" in hex, for scenarios that
+# address it before an ID15 has been captured. Usually left out.
+# did = "0AB:12345678"
+# A CV the decoder does not have, for the missing-CV scenarios
+# ($XRD). Pick one outside every range the manual lists.
+# missing_cv = 1024
+
+# Facts about the decoder's settings that some scenarios depend on. A
+# scenario that needs a fact this profile does not state is NOT_RUN,
+# so state only what has been checked on the decoder itself.
+# CV28 bit 2, dynamic channel 1 use (RCN-217 5.2.1).
+cv28_bit2 = false
+# CV28 bit 3, ID 3 (Info1) sent in channel 1 (RCN-217 5.2.2).
+cv28_bit3 = false
+# CV28 bit 4, logon at long address 0 (RCN-217 5.2.4).
+cv28_bit4 = false

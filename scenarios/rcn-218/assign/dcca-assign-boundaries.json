@@ -1,0 +1,441 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-assign-boundaries",
+  "description": "Temporary DCC-A assigns at the edges of the long address range, 128 and 10239, and to long address 3: each answered with ID13, then shown in channel 1 in the long form of Table 11 and answered to a POM read there; the run address is assigned back at the end.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false,
+    "cv28_bit3": false
+  },
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. Long addresses 128, 10239 and 3 must be free of other decoders. No CV is written: a temporary assign leaves CV1, CV17, CV18 and CV29 alone (RCN-218 3.6). Long address 3 is distinct from short address 3 (RCN-225 CV29 bit 5), so the scenario also works on a decoder whose run address is short 3: ADR1 then shows 0x80, not 0x00. CV28 bits 0 and 1 set (both channels on), bit 2 clear (no dynamic channel 1 use) and bit 3 clear (no ID 3 in channel 1); the decoder profile must state cv28_bit2 and cv28_bit3.",
+  "steps": [
+    {
+      "id": "dcca-assign-boundaries-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-02",
+      "name": "LOGON_ASSIGN temporary to long address 128: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID C0 80 $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "Annex D",
+          "item": "A13..A8 = 0 to 0x27 is a long address; 128 = 0x0080"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-16",
+      "name": "first packet to long address 128: channel 1 not the old address",
+      "send": {
+        "packet": "C0 80 $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:1,80}|{SYM:2,80}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "after its ID13 the decoder is logged on at the assigned address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2, Table 11",
+          "item": "ADR1 and ADR2 carry the active address"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-27: no clause says by which packet channel 1 must carry the new address; one cutout of grace is one reading."
+    },
+    {
+      "id": "dcca-assign-boundaries-03",
+      "name": "speed packet to long address 128: ADR1 = 0x80",
+      "send": {
+        "packet": "C0 80 $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,80}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "Table 11: long address split over ADR1 and ADR2; DCC-A addresses sent the same way"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-04",
+      "name": "speed packet to long address 128: ADR2 = 0x80",
+      "send": {
+        "packet": "C0 80 $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:2,80}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "Table 11: ADR2 carries A7..A0"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-05",
+      "name": "POM read CV8 at long address 128: answered there",
+      "send": {
+        "packet": "C0 80 E4 07 00",
+        "repeat": 4
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "2.3",
+          "item": "the assigned address applies to all vehicle commands"
+        }
+      ],
+      "level": "mandatory",
+      "feature": "pom",
+      "note": "Sent four times. The harness keeps this address addressed for the 0.5 s RCN-217 5.1.1 allows, since the station's own refresh goes to the run address."
+    },
+    {
+      "id": "dcca-assign-boundaries-06",
+      "name": "LOGON_ASSIGN temporary to long address 10239: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID E7 FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "Annex D",
+          "item": "10239 = 0x27FF, the highest long address"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-17",
+      "name": "first packet to long address 10239: channel 1 not the old address",
+      "send": {
+        "packet": "E7 FF $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:1,A7}|{SYM:2,FF}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "after its ID13 the decoder is logged on at the assigned address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2, Table 11",
+          "item": "ADR1 and ADR2 carry the active address"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-27: no clause says by which packet channel 1 must carry the new address; one cutout of grace is one reading."
+    },
+    {
+      "id": "dcca-assign-boundaries-07",
+      "name": "speed packet to long address 10239: ADR1 = 0xA7",
+      "send": {
+        "packet": "E7 FF $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,A7}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "Table 11: ADR1 = 1 0 A13..A8 = 0xA7 for 10239"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-08",
+      "name": "speed packet to long address 10239: ADR2 = 0xFF",
+      "send": {
+        "packet": "E7 FF $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:2,FF}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "Table 11: ADR2 carries A7..A0"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-09",
+      "name": "POM read CV8 at long address 10239: answered there",
+      "send": {
+        "packet": "E7 FF E4 07 00",
+        "repeat": 4
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "2.3",
+          "item": "the assigned address applies to all vehicle commands"
+        }
+      ],
+      "level": "mandatory",
+      "feature": "pom",
+      "note": "Sent four times. The harness keeps this address addressed for the 0.5 s RCN-217 5.1.1 allows, since the station's own refresh goes to the run address."
+    },
+    {
+      "id": "dcca-assign-boundaries-10",
+      "name": "LOGON_ASSIGN temporary to long address 3: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID C0 03 $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "Annex D",
+          "item": "A13..A8 = 0 with A7..A0 = 3 is long address 3; short 3 would be 0x38 0x03"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-30: Annex D's table allows A13..A8 = 0 with A7..A0 = 3 as long address 3, but its informative note has the change from short to long at 127/128, so a decoder may refuse a long address below 128 or take it as the short one."
+    },
+    {
+      "id": "dcca-assign-boundaries-18",
+      "name": "first packet to long address 3: channel 1 not the old address",
+      "send": {
+        "packet": "C0 03 $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:1,80}|{SYM:2,03}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "after its ID13 the decoder is logged on at the assigned address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2, Table 11",
+          "item": "ADR1 and ADR2 carry the active address"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-27: no clause says by which packet channel 1 must carry the new address; one cutout of grace is one reading. U-30 also applies."
+    },
+    {
+      "id": "dcca-assign-boundaries-11",
+      "name": "speed packet to long address 3: ADR1 = 0x80, the long form",
+      "send": {
+        "packet": "C0 03 $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,80}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "Table 11: a long address is 1 0 A13..A8 in ADR1, so long 3 gives 0x80, where short 3 gives 0x00"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-30: Annex D's table allows A13..A8 = 0 with A7..A0 = 3 as long address 3, but its informative note has the change from short to long at 127/128, so a decoder may refuse a long address below 128 or take it as the short one."
+    },
+    {
+      "id": "dcca-assign-boundaries-12",
+      "name": "speed packet to long address 3: ADR2 = 0x03",
+      "send": {
+        "packet": "C0 03 $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:2,03}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "Table 11: ADR2 carries A7..A0"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-30: Annex D's table allows A13..A8 = 0 with A7..A0 = 3 as long address 3, but its informative note has the change from short to long at 127/128, so a decoder may refuse a long address below 128 or take it as the short one."
+    },
+    {
+      "id": "dcca-assign-boundaries-13",
+      "name": "POM read CV8 at long address 3: answered there",
+      "send": {
+        "packet": "C0 03 E4 07 00",
+        "repeat": 4
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "2.3",
+          "item": "the assigned address applies to all vehicle commands"
+        }
+      ],
+      "level": "advisory",
+      "feature": "pom",
+      "note": "Advisory, U-30: Annex D's table allows A13..A8 = 0 with A7..A0 = 3 as long address 3, but its informative note has the change from short to long at 127/128, so a decoder may refuse a long address below 128 or take it as the short one. Sent four times. The harness keeps this address addressed for the 0.5 s RCN-217 5.1.1 allows, since the station's own refresh goes to the run address."
+    },
+    {
+      "id": "dcca-assign-boundaries-14",
+      "name": "LOGON_ASSIGN back to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-assign-boundaries-15",
+      "name": "speed packet to the run address: address on channel 1",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "always": true,
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}|{SYM:2,$ADR2}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "the active address in channel 1"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

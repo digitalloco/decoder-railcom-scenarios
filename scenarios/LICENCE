@@ -1,0 +1,20 @@
+Copyright (c) 2026 Phil Claridge
+
+The scenario files in this folder and its subfolders are licensed
+under the Creative Commons Attribution 4.0 International licence
+(CC BY 4.0). You may copy, redistribute and adapt them for any
+purpose, including commercial use, provided you give appropriate
+credit. Licence text: https://creativecommons.org/licenses/by/4.0/
+
+Suggested credit: "Decoder RailCom Scenarios, Phil Claridge
+(digitalloco), https://github.com/digitalloco/decoder-railcom-scenarios,
+CC BY 4.0".
+
+The clause numbers in the files point into the RailCommunity
+standards RCN-211 to RCN-225, which are copyright RailCommunity -
+Verband der Hersteller Digitaler Modellbahnprodukte e.V. and are not
+reproduced here. The German text at https://normen.railcommunity.de/
+is the authority. "RailCom" is a trade mark of Lenz Elektronik GmbH.
+
+The rest of the repository (runner code, schema, documentation) is
+covered by the LICENCE file at its root.

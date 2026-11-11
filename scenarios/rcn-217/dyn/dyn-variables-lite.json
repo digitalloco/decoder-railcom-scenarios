@@ -1,0 +1,195 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dyn-variables-lite",
+  "description": "Which DYN variables the decoder sends, one step for each live value: speed, load, temperature, track voltage, containers, reception statistics and direction. The triage sibling of dyn-variables: a 1,000-cutout window per variable, so a variable not seen here is weak evidence only.",
+  "feature": "dyn",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "The station keeps sending packets to the decoder's address (the drive setting), so that the 1,000 cutouts come within the runner's timeout; a variable not seen takes about 25 s. A run below the full layer reports the live-value columns as tbd, not no, for this reason.",
+  "steps": [
+    {
+      "id": "dyn-variables-lite-01",
+      "name": "DYN real speed, DV 0 or 1",
+      "feature": "speed",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*(?:{DYN:0}|{DYN:1}){DG}*"
+      },
+      "cutout_window": 1000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5, Table 13",
+          "item": "DYN: real speed, DV 0 or 1"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "a decoder chooses which variables it sends, and when"
+        }
+      ],
+      "level": "optional",
+      "note": "Each step watches up to 1,000 cutouts to the decoder's address for one variable. DYN is optional (RCN-217 Table 6) and the decoder chooses which variables it sends and when (5.5), so a variable not seen is ABSENT, no fault; one decoder sent track voltage about once in 580 cutouts, so 1,000 without it is weak evidence, and dyn-variables watches 5,000."
+    },
+    {
+      "id": "dyn-variables-lite-02",
+      "name": "DYN load or normalised speed, DV 2",
+      "feature": "load",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*(?:{DYN:2}){DG}*"
+      },
+      "cutout_window": 1000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5, Table 13",
+          "item": "DYN: load or normalised speed, DV 2"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "a decoder chooses which variables it sends, and when"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "dyn-variables-lite-03",
+      "name": "DYN temperature, DV 26",
+      "feature": "temp",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*(?:{DYN:26}){DG}*"
+      },
+      "cutout_window": 1000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5, Table 13",
+          "item": "DYN: temperature, DV 26"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "a decoder chooses which variables it sends, and when"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "dyn-variables-lite-04",
+      "name": "DYN track voltage, DV 46",
+      "feature": "volts",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*(?:{DYN:46}){DG}*"
+      },
+      "cutout_window": 1000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5, Table 13",
+          "item": "DYN: track voltage, DV 46"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "a decoder chooses which variables it sends, and when"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "dyn-variables-lite-05",
+      "name": "DYN container contents, DV 8 to 19",
+      "feature": "fuel",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*(?:{DYN:8}|{DYN:9}|{DYN:10}|{DYN:11}|{DYN:12}|{DYN:13}|{DYN:14}|{DYN:15}|{DYN:16}|{DYN:17}|{DYN:18}|{DYN:19}){DG}*"
+      },
+      "cutout_window": 1000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5, Table 13",
+          "item": "DYN: container contents, DV 8 to 19"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "a decoder chooses which variables it sends, and when"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "dyn-variables-lite-06",
+      "name": "DYN reception statistics, DV 7",
+      "feature": "stats",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*(?:{DYN:7}){DG}*"
+      },
+      "cutout_window": 1000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5, Table 13",
+          "item": "DYN: reception statistics, DV 7"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "a decoder chooses which variables it sends, and when"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "dyn-variables-lite-07",
+      "name": "DYN direction state, DV 27",
+      "feature": "dir",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*(?:{DYN:27}){DG}*"
+      },
+      "cutout_window": 1000,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5, Table 13",
+          "item": "DYN: direction state, DV 27"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.5",
+          "item": "a decoder chooses which variables it sends, and when"
+        }
+      ],
+      "level": "optional"
+    }
+  ]
+}

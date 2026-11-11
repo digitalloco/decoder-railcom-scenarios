@@ -1,0 +1,213 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "identify",
+  "description": "What the quick start learns about the decoder before a run: CV8 and CV7 (maker and version), CV1 or CV17 and CV18 (the address as stored), CV28 (RailCom configuration) and the DCC-A decoder ID from a LOGON_ENABLE; then a power cycle.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Read only; nothing is written. The quick start runs this scenario first and leaves it out of the suite that follows: the values it captures name the results folder (CV8 as the maker), set the facts cv28_bit2, cv28_bit3 and cv28_bit4 from CV28, and give the decoder ID the DCC-A scenarios need. Only CV8 is mandatory: with no reply to it there is no decoder at the address, RailCom is off (CV29 bit 3) or the address is wrong, and the scenario stops. The other reads are optional and a missing value leaves its step ABSENT. CV1, CV17 and CV18 are all read whatever the run address, and the quick start reports a stored address that differs from the one the decoder answered at. The LOGON_ENABLE makes one decoder stop sending channel 1 until its next power-up, so the last step cuts track power for two seconds and waits for channel 1 to come back; in a run of the whole set this scenario sorts last, so its power cut ends the run.",
+  "steps": [
+    {
+      "id": "identify-01",
+      "name": "read CV8: manufacturer ID",
+      "send": {
+        "packet": "$A E4 07 00",
+        "repeat": 1
+      },
+      "capture": "cv:C8",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV8",
+          "item": "manufacturer ID, mandatory"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "identify-02",
+      "name": "read CV7: manufacturer version number",
+      "send": {
+        "packet": "$A E4 06 00",
+        "repeat": 1
+      },
+      "capture": "cv:C7",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV7",
+          "item": "manufacturer version number"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "identify-03",
+      "name": "read CV1: basic address",
+      "send": {
+        "packet": "$A E4 00 00",
+        "repeat": 1
+      },
+      "capture": "cv:C1",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV1",
+          "item": "basic (short) address"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "identify-04",
+      "name": "read CV17: extended address, high byte",
+      "send": {
+        "packet": "$A E4 10 00",
+        "repeat": 1
+      },
+      "capture": "cv:C17",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV17",
+          "item": "extended (long) address, high byte"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "identify-05",
+      "name": "read CV18: extended address, low byte",
+      "send": {
+        "packet": "$A E4 11 00",
+        "repeat": 1
+      },
+      "capture": "cv:C18",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV18",
+          "item": "extended (long) address, low byte"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "identify-06",
+      "name": "read CV28: RailCom configuration",
+      "send": {
+        "packet": "$A E4 1B 00",
+        "repeat": 1
+      },
+      "capture": "cv:C28",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "CV28",
+          "item": "RailCom configuration bits"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1",
+          "item": "POM read answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "identify-07",
+      "name": "LOGON_ENABLE NOW: ID15 with the decoder ID",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional here because a decoder without DCC-A sends nothing, which is no fault; the DCC-A scenarios are then not run."
+    },
+    {
+      "id": "identify-08",
+      "name": "speed packet after a two-second power cut: channel 1 back",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "power_cut_ms": 2000,
+      "expect": {
+        "ch1": "{SYM:1,*}|{SYM:2,*}"
+      },
+      "cutout_window": 20,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "channel 1 carries ADR1 or ADR2 after a packet to the decoder"
+        }
+      ],
+      "level": "optional",
+      "note": "The power cut is the point: it undoes what the LOGON_ENABLE changed in one decoder. A decoder still starting up answers nothing in the window, which is no fault; the quick start waits on for it."
+    }
+  ]
+}

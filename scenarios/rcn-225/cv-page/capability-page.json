@@ -1,0 +1,80 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "capability-page",
+  "description": "The read-only page CV31 = 0, CV32 = 254, which describes what a decoder supports, read through XPOM: bytes 0, 16, 17, 32 and 33 are recorded (among them combined drive packets, the short-form pair writes, XPOM and POM on ID 12). The reserved bits are recorded, not judged (U-26).",
+  "feature": "xpom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "Read only, no CV written. The page is defined in RCN-225 2.1 under CV31 and CV32; its bytes are recorded in the vectors so that the support bits can be read off later. Three sequence numbers are used so that no read is taken for a repeat of another (RCN-217 5.6).",
+  "steps": [
+    {
+      "id": "capability-page-01",
+      "name": "XPOM read page 254 bytes 0 to 3, SS = 0: byte 0 recorded",
+      "send": {
+        "packet": "$A E4 00 FE 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:8,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "page 254 byte 0: bit 0 = speed, direction and functions packet supported; bits 1 to 7 reserved"
+        },
+        {
+          "document": "RCN-214 2025-11-24",
+          "clause": "4",
+          "item": "XPOM 24-bit address: CV31, CV32, then the CV within the page"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional because XPOM is, and a decoder need not implement the page: an ACK then NACK, or no XPOM reply, is ABSENT. Bit 0 should agree with ID13 capability bit 19; not compared here. The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+    },
+    {
+      "id": "capability-page-02",
+      "name": "XPOM read page 254 bytes 16 to 19, SS = 1: bytes 16 and 17 recorded",
+      "send": {
+        "packet": "$A E5 00 FE 10",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:9,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "page 254 byte 16 bits 0-1 short-form writes, bits 2-7 reserved; byte 17 bit 0 XPOM, bit 1 POM on ID 12"
+        }
+      ],
+      "level": "optional",
+      "note": "Byte 17 is the second byte of the reply and is recorded. Its bit 1, POM answered on ID 12, is new in the 2026 edition and no RCN-217 text yet says what that reply looks like (coverage.md, U list). RCN-225 prints the CV31/32 short form as 1111-0100, the CV17/18 code; 1111-0101 is meant. The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+    },
+    {
+      "id": "capability-page-03",
+      "name": "XPOM read page 254 bytes 32 to 35, SS = 2: bytes 32 and 33 recorded",
+      "send": {
+        "packet": "$A E6 00 FE 20",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:10,*}{CODE}{4}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "page 254: byte 33 is the mask of function-mapping kinds CV96 accepts; all other bytes reserved"
+        }
+      ],
+      "level": "optional",
+      "note": "Byte 33, the CV96 mask, is the second byte of the reply and is recorded; its bit 0 is always 0 and is not checked separately. The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+    }
+  ]
+}

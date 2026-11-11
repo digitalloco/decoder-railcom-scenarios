@@ -1,0 +1,89 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "ch1-address-alternation",
+  "description": "Channel 1 carries the active address as ADR1 and ADR2 in turn, one half per cutout.",
+  "feature": "ch1",
+  "depth": "triage",
+  "status": "firm",
+  "decoder": "vehicle",
+  "config": {
+    "cv28_bit2": false,
+    "cv28_bit3": false
+  },
+  "notes": "One vehicle decoder on the track: channel 1 is a broadcast, so a second one would collide. CV28 bit 2 (dynamic channel 1) clear, and CV28 bit 3 (Info1) clear: with ID 3 enabled the cycle is ADR1, ADR2, ID 3 (RCN-217 5.2.2), and the strict alternation checked here would not hold. The decoder profile must state cv28_bit2 and cv28_bit3.",
+  "steps": [
+    {
+      "id": "ch1-address-alternation-01",
+      "name": "ADR1",
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 2
+      },
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}"
+      },
+      "cutout_window": 4,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "ADR1 (ID 1), Table 11"
+        }
+      ],
+      "level": "mandatory",
+      "cutouts_after": "vehicle",
+      "note": "Every cutout after any vehicle packet counts, as a decoder alternates over all of them; other locos the station refreshes are therefore part of the sequence."
+    },
+    {
+      "id": "ch1-address-alternation-02",
+      "name": "ADR2 in the next cutout",
+      "expect": {
+        "ch1": "{SYM:2,$ADR2}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "ADR1 and ADR2 must be sent alternately"
+        }
+      ],
+      "level": "mandatory",
+      "cutouts_after": "vehicle"
+    },
+    {
+      "id": "ch1-address-alternation-03",
+      "name": "ADR1 again in the cutout after",
+      "expect": {
+        "ch1": "{SYM:1,$ADR1}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "ADR1 and ADR2 must be sent alternately"
+        }
+      ],
+      "level": "mandatory",
+      "cutouts_after": "vehicle"
+    },
+    {
+      "id": "ch1-address-alternation-04",
+      "name": "ADR2 again",
+      "expect": {
+        "ch1": "{SYM:2,$ADR2}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2",
+          "item": "ADR1 and ADR2 must be sent alternately"
+        }
+      ],
+      "level": "mandatory",
+      "cutouts_after": "vehicle"
+    }
+  ]
+}

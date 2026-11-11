@@ -1,0 +1,222 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "dcca-sequence-rules",
+  "description": "DCC-A transport commands out of sequence draw nothing: GET_DATA with no SELECT before it, GET_DATA after a Read ShortInfo, SET_DATA and SET_DATA_END with no WriteBlock, and a SELECT with a reserved sub-command.",
+  "feature": "dcca",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV28 bit 7 (automatic logon) set. The scenario starts with a LOGON_ENABLE on a fresh station and session ID, which RCN-218 7.1 says forces a fresh logon whatever the decoder's stored state. No SELECT ReadBlock or WriteBlock is sent, so the decoder is never in a transfer.",
+  "steps": [
+    {
+      "id": "dcca-sequence-rules-01",
+      "name": "LOGON_ENABLE NOW: ID15",
+      "send": {
+        "packet": "FE FF $ZID $S",
+        "repeat": 1
+      },
+      "capture": "did",
+      "expect": {
+        "ch1": "{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.2",
+          "item": "LOGON_ENABLE NOW: every decoder not logged on answers with its unique ID"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-sequence-rules-02",
+      "name": "GET_DATA_START with no SELECT before it: no reply",
+      "send": {
+        "packet": "FE 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.4",
+          "item": "rule 1: the cutout after GET_DATA is used only after a SELECT ReadBlock with uninterrupted DCC since"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-29: rule 1 bounds a ReadBlock selection by other track formats only. It does not say that another DCC command ends one, so a selection left open by an earlier scenario may still stand."
+    },
+    {
+      "id": "dcca-sequence-rules-03",
+      "name": "GET_DATA_CONT with no SELECT before it: no reply",
+      "send": {
+        "packet": "FE 01",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.4",
+          "item": "rule 1: the cutout after GET_DATA is used only after a SELECT ReadBlock with uninterrupted DCC since"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory, U-29: rule 1 bounds a ReadBlock selection by other track formats only. It does not say that another DCC command ends one, so a selection left open by an earlier scenario may still stand."
+    },
+    {
+      "id": "dcca-sequence-rules-04",
+      "name": "SELECT Read ShortInfo: ShortInfo",
+      "send": {
+        "packet": "FE D$MH $ML $UID FF $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:8,*}|{SYM:9,*}|{SYM:10,*}|{SYM:11,*}|{SYM:12,*}|{SYM:13,*}|{SYM:14,*}|{SYM:15,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.1",
+          "item": "the decoder answers in the following cutout with ShortInfo; no GET_DATA phase follows"
+        }
+      ],
+      "level": "mandatory",
+      "note": "The channel 1 pattern takes bit 7 of byte 0 only: bit 6 is reserved and is read two ways (U-11), which the advisory invariant on that bit reports. This pattern does not check the CRC in byte 5."
+    },
+    {
+      "id": "dcca-sequence-rules-05",
+      "name": "GET_DATA_START after the Read ShortInfo: no reply",
+      "send": {
+        "packet": "FE 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.1",
+          "item": "after Read ShortInfo no GET_DATA phase follows"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.4",
+          "item": "rule 1: only after a SELECT with sub-command ReadBlock"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "dcca-sequence-rules-06",
+      "name": "SET_DATA with no WriteBlock before it: no reply",
+      "send": {
+        "packet": "FE 02 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.3",
+          "item": "the order SELECT WriteBlock, SET_DATA, SET_DATA_END is always to be kept"
+        },
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.1",
+          "item": "SET_DATA: evaluation and reply depend on the history"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: 3.3.3 fixes the order for the station but does not say what a decoder answers to a SET_DATA outside a transfer; silence is the consistent reading, eight ACKs the other. (U-35)"
+    },
+    {
+      "id": "dcca-sequence-rules-07",
+      "name": "SET_DATA_END with no WriteBlock before it: no reply",
+      "send": {
+        "packet": "FE 03",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "",
+        "ch2": "",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3.3",
+          "item": "the order SELECT WriteBlock, SET_DATA, SET_DATA_END is always to be kept"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: 3.3.3 says any other or missing reply to SET_DATA_END counts as \"not yet finished\" for the station, so a decoder may answer; outside a transfer silence is the consistent reading. (U-35)"
+    },
+    {
+      "id": "dcca-sequence-rules-08",
+      "name": "SELECT with the reserved sub-command 1111-1101: no data",
+      "send": {
+        "packet": "FE D$MH $ML $UID FD $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "bundled": "(?:{ACK}{8}|{NACK}{8})?"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.3",
+          "item": "sub-command 1111-1101 reserved; SELECT other than Read ShortInfo is confirmed with eight ACKs"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory under U-10: no reply is stated for a reserved sub-command. Silence, eight ACKs and eight NACKs all pass; a data reply does not."
+    },
+    {
+      "id": "dcca-sequence-rules-09",
+      "name": "LOGON_ASSIGN temporary to the run address: ID13",
+      "send": {
+        "packet": "FE E$MH $ML $UID $AT $CRC",
+        "repeat": 1
+      },
+      "expect": {
+        "ch1": "{SYM:13,*}",
+        "ch2": "{CODE}{6}"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-218 2026-07-27",
+          "clause": "3.6",
+          "item": "the decoder answers in the cutout directly after LOGON_ASSIGN"
+        }
+      ],
+      "level": "mandatory"
+    }
+  ]
+}

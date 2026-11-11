@@ -1,0 +1,316 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "capability-page-pom",
+  "description": "The capability page CV31 = 0, CV32 = 254 read through the window by POM: bytes 0, 16, 17 and 33 with their reserved bits clear, and a write to it refused. CV31 and CV32 are read first and always written back.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "firm",
+  "decoder": "vehicle",
+  "notes": "CV31 and CV32 are read twice first and always written back with two POM writes each, even after a failed step; if either cannot be read, nothing is written. The write to the page is of 0xFF to byte 0, which RCN-225 says can only be read; a decoder that took it would have its capability byte wrong, which the vector shows, and the page is defined read-only so nothing is written back. The page is optional, so its reads are optional.",
+  "steps": [
+    {
+      "id": "capability-page-pom-01",
+      "name": "read CV31: its original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "capability-page-pom-02",
+      "name": "read CV31 again: the same value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "capture": "cv:P31",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "capability-page-pom-03",
+      "name": "read CV32: its original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "capability-page-pom-04",
+      "name": "read CV32 again: the same value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "capture": "cv:P32",
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks RailCom block bytes mandatory that only they or XPOM reach (U-39). On a decoder without the CV the scenario stops here and nothing is written."
+    },
+    {
+      "id": "capability-page-pom-05",
+      "name": "POM write CV31 = 0: answered with 0",
+      "send": {
+        "packet": "$A EC 1E 00",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,00}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "capability-page-pom-06",
+      "name": "POM write CV32 = 254: answered with 254",
+      "send": {
+        "packet": "$A EC 1F FE",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,FE}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory"
+    },
+    {
+      "id": "capability-page-pom-07",
+      "name": "page byte 0 (CV257): combined drive commands",
+      "send": {
+        "packet": "$A E5 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "page 254 byte 0: bit 0 the combined command, bits 1-7 reserved"
+        }
+      ],
+      "level": "optional",
+      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+    },
+    {
+      "id": "capability-page-pom-08",
+      "name": "page byte 16 (CV273): short-form writes",
+      "send": {
+        "packet": "$A E5 10 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "byte 16: bit 0 the CV17/18 short form, bit 1 the CV31/32 short form; bits 2 to 7 reserved"
+        }
+      ],
+      "level": "optional",
+      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+    },
+    {
+      "id": "capability-page-pom-09",
+      "name": "page byte 17 (CV274): XPOM and POM on ID 12",
+      "send": {
+        "packet": "$A E5 11 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "byte 17: bit 0 XPOM, bit 1 POM on ID 12; bits 2 to 7 reserved"
+        }
+      ],
+      "level": "optional",
+      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+    },
+    {
+      "id": "capability-page-pom-10",
+      "name": "page byte 33 (CV290): function mapping kinds, bit 0 clear",
+      "send": {
+        "packet": "$A E5 21 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*",
+        "compare": {
+          "what": "pom",
+          "op": "bits_clear",
+          "value": "01"
+        }
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "byte 33: the mask of values CV96 may take; bit 0 is always 0"
+        }
+      ],
+      "level": "optional"
+    },
+    {
+      "id": "capability-page-pom-11",
+      "name": "POM write 0xFF to page byte 0: not answered with 0xFF",
+      "send": {
+        "packet": "$A ED 00 FF",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,!FF}{DG}*|{ACK}+{NACK}"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "the page can only be read"
+        },
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "the reply carries the CV value after the write, not the value sent"
+        }
+      ],
+      "level": "advisory",
+      "note": "Advisory because the page itself is optional: a decoder without it answers ACK then NACK or nothing. A decoder with the page that answers 0xFF took a write to a read-only page."
+    },
+    {
+      "id": "capability-page-pom-12",
+      "name": "page byte 0 read back: not 0xFF",
+      "send": {
+        "packet": "$A E5 00 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,!FF}{DG}*|{ACK}+{NACK}"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "the page can only be read"
+        }
+      ],
+      "level": "advisory"
+    },
+    {
+      "id": "capability-page-pom-13",
+      "name": "write CV31 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1E $P31",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    },
+    {
+      "id": "capability-page-pom-14",
+      "name": "write CV32 back: answered with its original value",
+      "send": {
+        "packet": "$A EC 1F $P32",
+        "repeat": 2
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.2",
+          "item": "a POM write is answered with the value after the write, and only with the new value"
+        }
+      ],
+      "level": "mandatory",
+      "always": true
+    }
+  ]
+}

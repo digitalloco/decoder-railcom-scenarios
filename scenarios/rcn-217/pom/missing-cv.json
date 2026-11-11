@@ -1,0 +1,127 @@
+{
+  "$schema": "../../../schema/scenario.schema.json",
+  "name": "missing-cv",
+  "description": "Tentative, U-24: how a POM read of a CV the decoder does not have is answered. RCN-217 2.5 says a NACK can mark a CV that does not exist (\"kann\"), and that ACK and NACK should come together in one channel 2 (\"sollten\"). Reading A: ACK then NACK in the first cutout. Reading B: ACKs first, the NACK in a later cutout. Reading C: a value of 0. Reading D: a value other than 0, with no NACK.",
+  "feature": "pom",
+  "depth": "light",
+  "status": "tentative",
+  "decoder": "vehicle",
+  "notes": "Reads the profile's missing_cv four times; nothing is written. The second read expects only ACKs in its own cutout and the watch after it looks for the NACK in the cutouts of the packets the station sends next. The last two reads tell a value of 0 from any other value.",
+  "steps": [
+    {
+      "id": "missing-cv-01",
+      "name": "read the missing CV: ACK then NACK in the first cutout",
+      "send": {
+        "packet": "$A $XRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{ACK}+{NACK}+"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "2.5",
+          "item": "a CV that is not supported is answered with ACK followed by NACK in one RailCom message"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-24",
+        "pass": "A: ACK then NACK in the cutout after the read, in one channel 2"
+      }
+    },
+    {
+      "id": "missing-cv-02",
+      "name": "read the missing CV again: only ACKs in the first cutout",
+      "send": {
+        "packet": "$A $XRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{ACK}+",
+        "match": "all"
+      },
+      "cutout_window": 1,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "two ACKs while the value is not yet read"
+        }
+      ],
+      "level": "optional",
+      "note": "Sets up the watch that follows; its own outcome is not a reading."
+    },
+    {
+      "id": "missing-cv-03",
+      "name": "the next cutouts to the address: the NACK later",
+      "expect": {
+        "ch2": "{ACK}*{NACK}+"
+      },
+      "cutout_window": 5,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "the reply to a POM read may come in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-24",
+        "pass": "B: ACKs in the first cutout, the NACK in a later one"
+      }
+    },
+    {
+      "id": "missing-cv-04",
+      "name": "read the missing CV once more: a value of 0",
+      "send": {
+        "packet": "$A $XRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,00}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-24",
+        "pass": "C: a CV the decoder does not have reads as 0"
+      }
+    },
+    {
+      "id": "missing-cv-05",
+      "name": "read the missing CV a fourth time: any value on ID 0",
+      "send": {
+        "packet": "$A $XRD 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,*}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value"
+        }
+      ],
+      "level": "optional",
+      "uncertainty": {
+        "id": "U-24",
+        "pass": "D: a CV the decoder does not have reads as a value other than 0, so it cannot be told from one it has"
+      },
+      "note": "One decoder answered a read of CV1024 with ID 0 and 0xFF and no NACK at all. If the CV exists on the decoder the profile's missing_cv is wrong and this step passes for that reason."
+    }
+  ]
+}
