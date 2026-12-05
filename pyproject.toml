@@ -3,9 +3,9 @@ name = "decoder-railcom-scenarios"
 version = "0.1.0"
 description = "Request/response scenarios for real DCC decoders' RailCom replies"
 requires-python = ">=3.12"
-# The harness code is MIT; scenarios and docs are CC BY 4.0 (see LICENCE).
+# The harness code is MIT; scenarios and docs are CC BY 4.0 (see NOTICE.md).
 license = "MIT"
-license-files = ["LICENCE"]
+license-files = ["LICENCE", "NOTICE.md"]
 # pyserial finds the KLUG by its USB id and talks to it on Linux,
 # macOS and Windows; nothing else outside the standard library.
 dependencies = ["pyserial==3.5"]

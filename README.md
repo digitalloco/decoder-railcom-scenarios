@@ -165,9 +165,10 @@ NMRA is not involved in this project.
 
 The scenarios and the documentation (`scenarios/`, `docs/`, this
 file) are CC BY 4.0. Every other file is code or configuration and
-is MIT. `LICENCE` has the MIT text and a link to the CC BY 4.0 text;
-`scenarios/LICENCE` repeats the CC BY 4.0 terms for a reader who
-takes only the scenario files. The licences cover this repository's
+is MIT. `LICENCE` has the MIT text; [NOTICE.md](NOTICE.md) says which
+files carry which licence, with the link to the CC BY 4.0 text and
+the third-party notices; `scenarios/LICENCE` repeats the CC BY 4.0
+terms for a reader who takes only the scenario files. The licences cover this repository's
 own text and code only, not the standards it cites. The files a run
 writes belong to whoever made the run, with no condition.
 

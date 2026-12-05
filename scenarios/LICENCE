@@ -16,5 +16,6 @@ Verband der Hersteller Digitaler Modellbahnprodukte e.V. and are not
 reproduced here. The German text at https://normen.railcommunity.de/
 is the authority. "RailCom" is a trade mark of Lenz Elektronik GmbH.
 
-The rest of the repository (runner code, schema, documentation) is
-covered by the LICENCE file at its root.
+The documentation in the repository is also CC BY 4.0; the runner
+code and schema are MIT. NOTICE.md at the repository root says which
+files carry which licence, and LICENCE there holds the MIT text.

@@ -1,69 +1,21 @@
-Note: these licences are meant to be wide enough to allow
-commercial use. Contributions of tests are welcome, either as a
-simple email ("could you write a test for ...") or as an updated or
-new scenario JSON file.
+MIT License
 
 Copyright (c) 2026 Phil Claridge
 
-This repository carries two licences.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. Scenarios and documentation: CC BY 4.0
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-   The files under scenarios/ and docs/, and README.md, are licensed
-   under the Creative Commons Attribution 4.0 International licence
-   (CC BY 4.0). You may copy, redistribute and adapt them for any
-   purpose, including commercial use, provided you give appropriate
-   credit. Licence text: https://creativecommons.org/licenses/by/4.0/
-
-2. Code and configuration: MIT
-
-   Every other file is code or configuration: the files under src/,
-   tests/ and schema/, run_scenarios.py, pyproject.toml, the Makefile,
-   decoder-railcom.example.toml and the files under .github/. They
-   are licensed under the MIT licence:
-
-   Permission is hereby granted, free of charge, to any person
-   obtaining a copy of this software and associated documentation
-   files (the "Software"), to deal in the Software without
-   restriction, including without limitation the rights to use, copy,
-   modify, merge, publish, distribute, sublicense, and/or sell copies
-   of the Software, and to permit persons to whom the Software is
-   furnished to do so, subject to the following conditions:
-
-   The above copyright notice and this permission notice shall be
-   included in all copies or substantial portions of the Software.
-
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-   NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
-   BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
-   ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-   SOFTWARE.
-
-3. Third-party material not covered by these licences
-
-   The RailCommunity standards RCN-211, -212, -213, -214, -217, -218
-   and -225 are copyright RailCommunity - Verband der Hersteller
-   Digitaler Modellbahnprodukte e.V. They are not reproduced in this
-   repository. Clause numbers are cited as pointers and requirements
-   are paraphrased in a few English words; the German text at
-   https://normen.railcommunity.de/ is the authority. The licences
-   above cover this repository's own text and code only.
-
-   "RailCom" is a trade mark of Lenz Elektronik GmbH, used here only
-   to name the protocol.
-
-4. The output of a run
-
-   The files a run writes (the log, results.json, vectors.jsonl)
-   belong to whoever made the run. They repeat step names and clause
-   references from the scenarios; no condition of the licences above
-   applies to them, and they may be used and published without
-   credit.
-
-5. Contributions
-
-   A contribution is accepted under the same licences: CC BY 4.0 for
-   a scenario or documentation, MIT for code.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
