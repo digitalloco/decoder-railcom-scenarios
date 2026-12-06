@@ -64,11 +64,12 @@ run every scenario here (`docs/controllers.md`). The KLUG was chosen
 only because it was the first simple off-the-shelf device found that
 could run the tests. Future scenarios on
 cutout timing or bad bits will need another station. The second
-driver talks to a DCC-EX EX-CSB1 over TCP. That station runs a bench
-build of CommandStation-EX with a hand-built RailCom receiver; the
-raw-cutout command the driver reads is in no DCC-EX release and in
-no public branch, so nobody outside the author's bench can use that
-driver, even with an EX-CSB1. As far as the author has found, a
+driver talks to a DCC-EX EX-CSB1 over TCP. That station runs the
+DCC-EX development line with a small hand-built RailCom receiver
+card, described at <https://digitalloco.com/csb1-railcom-reader/>,
+and the author's public RailCom reader branches; one small
+change, a repeat count for raw packets, is still only on the
+author's bench build (`docs/controllers.md`). As far as the author has found, a
 Z21, a BiDiB system or an ECoS reports decoded addresses and CV
 values, not the raw bytes of each cutout; a correction is welcome.
 The author would welcome details of other controllers that could

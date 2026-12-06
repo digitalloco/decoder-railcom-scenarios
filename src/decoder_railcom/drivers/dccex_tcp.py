@@ -1,9 +1,11 @@
 """DCC-EX command station over TCP, with a RailCom reader ring.
 
-Needs <M n ...> with a repeat count and up to 15 bytes (DCC-EX pull
-request #574) and a RailCom reader that answers <J RC>, <J RC n> and
-<C RC EMPTY>. The reader is a bench build, in no DCC-EX release; see
-docs/controllers.md for the record format.
+Needs <M> with up to 15 bytes (DCC-EX pull request #574, in the
+development releases from 5.9.23) and a RailCom reader that answers
+<J RC>, <J RC n> and <C RC EMPTY> (the public railcom-uart-reader
+branch on github.com/digitalloco/CommandStation-EX). The repeat count
+n in <M n ...> is honoured only on the author's bench build; stock
+DCC-EX ignores it. See docs/controllers.md for the record format.
 
 Everything DCC-EX stays in this file: command strings, the ring's
 sequence numbers, its modulo-32768 poll argument and its reply cap.

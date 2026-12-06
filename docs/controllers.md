@@ -87,8 +87,9 @@ ZIMO, and the KLUG may well offer more than this driver uses. As used
 here, the driver has found no way to: report the cutouts of the
 KLUG's own idle packets (the core never reads those); flag a framing
 error (`framing_error` is always false); control the preamble, the
-cutout or the packet spacing, so cutout-timing and deliberately bad
-bits stay on the EX-CSB1; or set a track voltage other than 10 V. It
+cutout or the packet spacing, so future tests of cutout timing and
+deliberately bad bits will need another station; or set a track
+voltage other than 10 V. It
 runs 50 to 60 packets a
 second in lockstep, so a 5,000-cutout window takes about ninety
 seconds. At that pace the KLUG puts one of its own idle packets
@@ -100,16 +101,27 @@ between.
 
 ## DCC-EX over TCP, `dccex-tcp`
 
-`drivers/dccex_tcp.py`. The driver needs two things that stock
-DCC-EX lacks. The first is `<M n b...>` with a repeat count `n` (hex)
-and packets of up to 15 bytes; that change is pull request #574 on
-<https://github.com/DCC-EX/CommandStation-EX>. The second is a
-RailCom reader that records every cutout in a ring and serves it with
-`<J RC>`, `<J RC n>` and `<C RC EMPTY>`. The reader is a bench build
-with a hand-built receiver; it is in no DCC-EX release and in no
-public branch. The author is in discussion with the DCC-EX community
-about future RailCom support. So today nobody outside the author's
-bench can run this driver, even with an EX-CSB1.
+`drivers/dccex_tcp.py`. The driver needs three things that a DCC-EX
+production release lacks. The first is packets of up to 15 bytes in
+`<M>`, which is pull request #574 on
+<https://github.com/DCC-EX/CommandStation-EX>, merged into the
+development line on 16 November 2026 and in development releases from
+5.9.23; pull request #573 in the same releases corrects the cutout
+timing on the ESP32. The second is a RailCom reader that records
+every cutout in a ring and serves it with `<J RC>`, `<J RC n>` and
+`<C RC EMPTY>`. The reader is in the public branches `railcom-gates`
+and `railcom-uart-reader` of the author's fork,
+<https://github.com/digitalloco/CommandStation-EX>, and needs a small
+hand-built receiver card on an EX-CSB1, described at
+<https://digitalloco.com/csb1-railcom-reader/>. The third is a repeat
+count `n` in `<M n b...>`, a small change on the author's bench build
+that is not yet public. Stock DCC-EX ignores the first value of `<M>`
+and sends every packet a fixed number of times, so a run on public
+code sends each packet that many times whatever the scenario asks;
+how the scenarios fare on that has not been tested. The command
+names are provisional and have not been agreed with DCC-EX, and the
+author is in discussion with the DCC-EX community about RailCom
+support.
 
 The reader's record is one line per cutout: a sequence number, the
 DCC packet bytes with their XOR byte, the channel 1 bytes, the
@@ -121,7 +133,7 @@ sequence number; `<J RC n>` returns every record after `n`;
 | --------- | ------ |
 | open | `<C RC EMPTY ON>` so silent cutouts are recorded; `<= A RAILCOM>`, `<1 A>`, `<t addr speed 1>` |
 | `describe` | `<s>`, the `<iDCC-EX ...>` line |
-| `send` | `<M n b...>`; `<X>` in the reply is a refusal |
+| `send` | `<M n b...>`; `<X>` in the reply is a refusal; `n` is honoured only on the bench build |
 | `mark` | `<J RC>`, the trailer's `last` |
 | `cutouts` | `<J RC n>` with `n` modulo 32768; one reply is capped at about 3 kB, so the core keeps polling from the returned cursor; the XOR byte is stripped from `pkt` |
 | `power_cut` | `<0 A>`, the wait, `<1 A>`; RailCom stays on |
