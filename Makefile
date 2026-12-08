@@ -2,12 +2,13 @@
 # targets rebuild what is derived from it.
 
 PY = .venv/bin/python
-DOCS = README.md docs/scenarios.md docs/reading-a-scenario.md \
-       docs/verdicts.md docs/running.md docs/scenario-format.md \
-       docs/controllers.md docs/output-formats.md docs/coverage.md \
-       docs/clause-index.md
+DOCS = README.md docs/scenarios.md docs/reference/reading-a-scenario.md \
+       docs/verdicts.md docs/running.md docs/reference/scenario-format.md \
+       docs/reference/controllers.md docs/test-station-protocol.md docs/reference/output-formats.md \
+       docs/reference/coverage.md \
+       docs/reference/clause-index.md
 PDF = docs/decoder-railcom-scenarios.pdf
-CATALOGUE = docs/catalogue.md
+CATALOGUE = docs/reference/catalogue.md
 CATALOGUE_PDF = docs/decoder-railcom-scenario-catalogue.pdf
 TODAY := $(shell date +%Y-%m-%d)
 

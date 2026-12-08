@@ -5,7 +5,7 @@ development releases from 5.9.23) and a RailCom reader that answers
 <J RC>, <J RC n> and <C RC EMPTY> (the public railcom-uart-reader
 branch on github.com/digitalloco/CommandStation-EX). The repeat count
 n in <M n ...> is honoured only on the author's bench build; stock
-DCC-EX ignores it. See docs/controllers.md for the record format.
+DCC-EX ignores it. See docs/reference/controllers.md for the record format.
 
 Everything DCC-EX stays in this file: command strings, the ring's
 sequence numbers, its modulo-32768 poll argument and its reply cap.
@@ -19,6 +19,7 @@ import sys
 import time
 
 from decoder_railcom.drivers.base import ControllerError, Cursor, Cutout
+from decoder_railcom.drivers.wire import WireLog
 
 _RECORD = re.compile(r"<jRC (\d+) (\S+) (\S+) (\S+) (\d+)>")
 _TRAILER = re.compile(r"<jRC\* (\d+) (\d+) (\d+) (\d+)>")
@@ -33,9 +34,17 @@ def _field(text: str) -> bytes:
 
 class DccexTcp:
     def __init__(
-        self, host: str, port: int, drive: tuple[int, int] | None = (3, 20)
+        self,
+        host: str,
+        port: int,
+        drive: tuple[int, int] | None = (3, 20),
+        wire: WireLog | None = None,
     ) -> None:
         self.host, self.port, self.drive = host, port, drive
+        # Every command and every chunk received, split at line ends; a
+        # line cut by a chunk boundary shows as two entries.
+        self.wire = wire if wire is not None else WireLog(None)
+        self.wire.note(f"link tcp {host}:{port}")
         self.s = socket.create_connection((host, port), timeout=5)
         self._rx(0.5)
         # Silent cutouts must be recorded, or silence cannot be told
@@ -62,9 +71,12 @@ class DccexTcp:
                 out += d
         except TimeoutError:
             pass
+        for line in out.splitlines():
+            self.wire.received(line)
         return out.decode(errors="replace")
 
     def _cmd(self, c: str, wait: float = 0.8) -> str:
+        self.wire.sent(c.encode())
         self.s.sendall(c.encode())
         return self._rx(wait)
 
@@ -121,12 +133,18 @@ class DccexTcp:
             last = int(seq) + 1
             packet = _field(pkt)[:-1]  # drop the XOR byte the station adds
             out.append(Cutout(packet, _field(c1), _field(c2), int(frm) != 0))
+        self.wire.note(f"cutouts from {since}: {len(out)}")
         if _TRAILER.search(text) is None:
             # A cut-short reply loses nothing: the next poll resumes after
             # the last whole record.
             print(f"poll {since}: no trailer, resuming at {last}", file=sys.stderr)
             return out, last
         return out, self._trailer(text)[1]
+
+    def lost(self) -> int:
+        # The ring can overwrite records not yet polled; this driver does
+        # not check for that, so no loss is ever reported.
+        return 0
 
     def power_cut(self, seconds: float) -> None:
         self._cmd("<0 A>", 0.2)

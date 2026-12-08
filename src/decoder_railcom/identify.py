@@ -14,14 +14,14 @@ from __future__ import annotations
 
 import io
 import random
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from decoder_railcom import config
+from decoder_railcom.clock import clock_of
 from decoder_railcom.dcc import hex_text
-from decoder_railcom.drivers import Controller
+from decoder_railcom.drivers import Controller, WireLog
 from decoder_railcom.runner import ERROR, Reporter, Stream, run_scenario
 from decoder_railcom.scenario import RunParams, load
 
@@ -102,18 +102,29 @@ def _value(captured: dict[str, str], name: str) -> int | None:
 
 
 def identify(
-    ctl: Controller, address: int, retry: config.Retry | None = None
+    ctl: Controller,
+    address: int,
+    retry: config.Retry | None = None,
+    power_up_s: float = 0.0,
+    wire: WireLog | None = None,
+    seed: int | None = None,
 ) -> Identity:
     """Learn the decoder at `address` by running the identify scenario.
     Raises IdentifyError when the CV8 read draws nothing at all, since
     then nothing else can be checked: wrong address, RailCom off, or
-    no decoder on the track. A Ctrl-C raises runner.Interrupted."""
+    no decoder on the track. A Ctrl-C raises runner.Interrupted.
+    `power_up_s` is the wait after the scenario's power cut; `wire`,
+    when given, gets the step notes. The station and session IDs come
+    from `seed`, so that a replay sends the same packets; they are
+    drawn apart from the suite's, which uses the seed itself."""
     sc = load(IDENTIFY)
-    ids = random.Random()
+    ids = random.Random(None if seed is None else seed + 1)
     zid, zid2 = ids.sample(range(1, 0xFFFF), 2)
     params = RunParams(address, zid, zid2, ids.randrange(0, 0xF8))
     buffer = io.StringIO()
-    results = run_scenario(ctl, sc, params, {}, retry, Reporter(False, buffer))
+    report = Reporter(False, buffer)
+    report.wire = wire
+    results = run_scenario(ctl, sc, params, {}, retry, report, power_up_s)
     first = results[0]
     if first.verdict == ERROR:
         raise IdentifyError(f"identification failed: {first.detail}")
@@ -167,8 +178,9 @@ def wait_for_decoder(ctl: Controller, address: int) -> bool:
         packet = bytes([address]) + speed
     else:
         packet = bytes([0xC0 | (address >> 8), address & 0xFF]) + speed
-    end = time.monotonic() + RESTART_WAIT_S
-    while time.monotonic() < end:
+    clock = clock_of(ctl)
+    end = clock.monotonic() + RESTART_WAIT_S
+    while clock.monotonic() < end:
         stream = Stream(ctl, ctl.mark())
         ctl.send(packet, 1)
         if not stream.find_sent(packet):
@@ -178,5 +190,5 @@ def wait_for_decoder(ctl: Controller, address: int) -> bool:
         own = stream.next(0)
         if own is not None and not own.silent:
             return True
-        time.sleep(0.1)
+        clock.sleep(0.1)
     return False

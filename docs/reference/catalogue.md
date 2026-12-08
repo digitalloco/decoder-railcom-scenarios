@@ -17,7 +17,7 @@ the RailCom bytes of channel 1 and channel 2, written with the
 macros of `scenario-format.md`; "silent" means no byte in either
 channel. The window is how many cutouts to the decoder the reply
 may arrive in. A mandatory step gives FAIL on a mismatch, an
-advisory step DEVIATION, an optional step ABSENT (`verdicts.md`).
+advisory step DEVIATION, an optional step ABSENT (`../verdicts.md`).
 "always" marks a step that runs even after an earlier step failed,
 to put a changed CV back.
 

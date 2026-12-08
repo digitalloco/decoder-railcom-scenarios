@@ -5,7 +5,7 @@ channel, so every macro expands to an alternation of two-digit hex
 code bytes, wrapped in one non-capturing group so that a quantifier
 after a macro repeats the whole of it. Regex quantifiers in braces
 ({2}, {1,2}) are left alone: a macro always starts with a capital
-letter. The format is specified in docs/scenario-format.md, "Macros".
+letter. The format is specified in docs/reference/scenario-format.md, "Macros".
 """
 
 from __future__ import annotations

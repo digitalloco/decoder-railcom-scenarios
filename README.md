@@ -36,9 +36,9 @@ decoder developer is worth more than another scenario:
    `optional`, taken from the wording of the clause (muss, soll,
    kann). Only a mismatch on a mandatory step is a `FAIL`. A level
    may be wrong: a clause may be stricter or looser in practice than
-   its wording suggests. `docs/catalogue.md` shows the level and the
+   its wording suggests. `docs/reference/catalogue.md` shows the level and the
    clause of every step.
-2. **The unclear clauses.** `docs/coverage.md`, "Points where the
+2. **The unclear clauses.** `docs/reference/coverage.md`, "Points where the
    standard is unclear", lists the clauses that can be read more than
    one way, each with a U id and the readings found. A reading may be
    missing, and a point may not be unclear at all to someone who
@@ -56,57 +56,89 @@ X should be advisory, because ...".
 
 ## Quick start
 
-What is needed:
+The scenarios run on either of two command stations: a ZIMO KLUG, or
+a test station that speaks the open test-station protocol over TCP.
+Either way the decoder is at address 3, with RailCom on (CV29 bit 3,
+and on most decoders CV28 bits 0 and 1) and, for the DCC-A scenarios,
+automatic logon on (CV28 bit 7).
 
-- a ZIMO KLUG, ZIMO's USB decoder-loading tool, as sold;
-- a decoder in one of its sockets at address 3, with RailCom on
-  (CV29 bit 3, and on most decoders CV28 bits 0 and 1) and, for the
-  DCC-A scenarios, automatic logon on (CV28 bit 7);
-- Python 3.12 or newer;
-- this repository.
+### Getting the code
+
+Python 3.12 or newer is needed, and this repository:
 
 ```bash
 git clone https://github.com/digitalloco/decoder-railcom-scenarios
 cd decoder-railcom-scenarios
 python3 -m venv .venv
 .venv/bin/pip install pyserial==3.5
-.venv/bin/python run_scenarios.py
 ```
 
 pyserial is the only dependency. On Windows the venv line is
-`py -3 -m venv .venv`, and the last two are
-`.venv\Scripts\pip install pyserial==3.5` and
-`.venv\Scripts\python run_scenarios.py`. On Debian and Ubuntu
+`py -3 -m venv .venv`, the pip line
+`.venv\Scripts\pip install pyserial==3.5`, and the script below is run
+as `.venv\Scripts\python run_scenarios.py`. On Debian and Ubuntu
 `python3 -m venv` needs the `python3-venv` package first
 (`sudo apt update && sudo apt install python3-venv`; on a new
 install the update is needed). A venv is tied to the folder it
 was made in: after moving or renaming the folder, delete `.venv` and
 make it again.
 
-The script finds the KLUG by its USB id, reads the identity CVs of
-the decoder, runs the scenarios and prints one line per scenario. A
-default run takes about six minutes. **The motor of a loco decoder
-runs at speed 20 for the whole run.** The run writes CV105, CV31,
-CV32 and CV28, and writes each original value back
-(`docs/scenarios.md`, "Scenarios that write CVs"). On Linux the user
-must be in the group that owns `/dev/ttyACM0` (`dialout` on Debian
-and Ubuntu): `sudo usermod -aG dialout $USER`, then log in again. At
-the end the script prints
-every mandatory failure with the clause it cites, the packet sent,
-the reply expected and the reply seen. Each run writes a folder:
+### With a ZIMO KLUG
+
+The KLUG is ZIMO's USB decoder-loading tool, used as sold, with the
+decoder in one of its sockets. Plug it in and run:
+
+```bash
+.venv/bin/python run_scenarios.py
+```
+
+The script finds the KLUG by its USB id. On Linux the user must be in
+the group that owns `/dev/ttyACM0` (`dialout` on Debian and Ubuntu):
+`sudo usermod -aG dialout $USER`, then log in again.
+
+### With a test station
+
+A test station that speaks Part 1 of the open test-station protocol
+(`docs/test-station-protocol.md`) over TCP is named by its address:
+
+```bash
+.venv/bin/python run_scenarios.py --station 192.168.1.50
+```
+
+The TCP port is 2561 unless given as `HOST:PORT`. The station must
+push a `C` line for every cutout and must put no packets of its own
+on the track besides the background packet the script sets. The run
+folder also holds `wire.log`, every line to and from the station; a
+station builder who sends that folder sends everything needed to
+read the run line by line and to play it back
+(`docs/running.md`).
+
+### What a run does
+
+The script reads the identity CVs of the decoder, runs the scenarios
+and prints one line per scenario. A default run takes about six
+minutes on a KLUG and less on a faster station. **The motor of a
+loco decoder runs at speed 20 for the whole run.** The run writes
+CV105, CV31, CV32 and CV28, and writes each original value back
+(`docs/scenarios.md`, "Scenarios that write CVs"). At the end the
+script prints every mandatory failure with the clause it cites, the
+packet sent, the reply expected and the reply seen. Each run writes a
+folder:
 
 ```text
 runs/20261106-000702-maker145-decoder/log.txt       every step and cutout
 runs/20261106-000702-maker145-decoder/results.json  the same as data
 runs/20261106-000702-maker145-decoder/vectors.jsonl every cutout as sent/reply
+runs/20261106-000702-maker145-decoder/wire.log      every line to and from a station
 runs/latest.txt                                     the newest run folder
 ```
 
 `docs/verdicts.md` says what each verdict means; `ABSENT` and
 `NOT_RUN` are not failures. The scenarios have run on macOS, on
 Windows 11 and on Ubuntu 26.04, the last two on ARM.
-`docs/running.md` has the options, the serial port on each system,
-other command stations and the `decoder-railcom` command.
+`docs/running.md` has the options, the serial port of the KLUG on
+each system, other command stations and the `decoder-railcom`
+command.
 
 ## What is here
 
@@ -115,16 +147,24 @@ other command stations and the `decoder-railcom` command.
 | `run_scenarios.py` | The quick start |
 | `scenarios/` | Seventy-nine scenarios, one JSON file each, in one folder per standard and area |
 | `docs/scenarios.md` | The scenarios by area, one line each |
-| `docs/reading-a-scenario.md` | The words used, one step followed to the bytes, the notation |
-| `docs/catalogue.md` | Every scenario step by step: packet, expected reply, level, clauses; generated |
-| `docs/coverage.md` | The requirements of the standards, the scenario for each, and the unclear points |
 | `docs/verdicts.md` | What each verdict means |
 | `docs/running.md` | Runs beyond the quick start |
-| `docs/scenario-format.md` | The file format in full |
-| `docs/clause-index.md` | Every clause cited, with the scenarios that cite it; generated |
-| `docs/output-formats.md` | The files a run writes |
-| `docs/controllers.md` | The controller interface; adding a driver |
+| `docs/test-station-protocol.md` | A simple open protocol for DCC test stations, draft |
+| `docs/reference/` | Reference for scenario authors and reviewers (below) |
 | `src/decoder_railcom/`, `tests/` | The runner, and offline tests that need no bench |
+
+The four documents in `docs/` are enough to run the scenarios and read
+the results. `docs/reference/` holds the detail behind them:
+
+| Path | What it is |
+| ---- | ---------- |
+| `reading-a-scenario.md` | The words used, one step followed to the bytes, the notation |
+| `catalogue.md` | Every scenario step by step: packet, expected reply, level, clauses; generated |
+| `coverage.md` | The requirements of the standards, the scenario for each, and the unclear points |
+| `scenario-format.md` | The file format in full |
+| `clause-index.md` | Every clause cited, with the scenarios that cite it; generated |
+| `output-formats.md` | The files a run writes |
+| `controllers.md` | The controller interface; adding a driver |
 
 Results from a run name a real decoder and its firmware. They are
 not kept in this repository: `runs/` is git-ignored. `make pdf`

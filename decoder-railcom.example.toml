@@ -17,16 +17,22 @@ host = "/dev/ttyACM0"
 # "ADDR:SPEED", or "none" to leave the track alone.
 drive = "3:20"
 # The DCC-EX driver needs a bench build of CommandStation-EX with a
-# RailCom reader that is in no release (docs/controllers.md).
+# RailCom reader that is in no release (docs/reference/controllers.md).
 # driver = "dccex-tcp"
 # host = "192.168.1.50"
 # port = 2560
+# A station that speaks the open test-station protocol over TCP
+# (docs/reference/controllers.md): "host" is its TCP host with "port",
+# or "replay:runs/<run>/wire.log" to play a recorded run back.
+# driver = "test-station"
+# host = "192.168.1.50"
+# port = 2561
 
 # A CV read, or a restore write in an always step, that drew no
 # matching reply is sent again as `repeat` back-to-back copies, up to
 # `max_retries` times. The step keeps the
 # verdict of its own single send; retries are recorded beside it and
-# listed in the summary (docs/scenario-format.md, "Retries"). Leave
+# listed in the summary (docs/reference/scenario-format.md, "Retries"). Leave
 # the table out for the defaults; max_retries = 0 turns retries off.
 [retry]
 max_retries = 1
@@ -53,6 +59,9 @@ benign_cv = 105
 # (the default) is speed 20 forward in 128 steps; "3F 80" stops, for a
 # run that must not move anything. Pair it with drive = "ADDR:0".
 # speed = "3F 80"
+# Seconds to wait after a step's power cut before its packet, while
+# the decoder starts up (default 3; one decoder needed 2.2).
+# power_up_s = 3
 # The decoder's DCC-A identity, "maker:uid" in hex, for scenarios that
 # address it before an ID15 has been captured. Usually left out.
 # did = "0AB:12345678"

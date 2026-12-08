@@ -22,5 +22,5 @@ jobs:
       - run: mypy src tests run_scenarios.py
       - run: pytest -q
       - run: decoder-railcom --check scenarios/
-      - run: python -m decoder_railcom.clause_index scenarios docs/clause-index.md && git diff --exit-code docs/clause-index.md
-      - run: python -m decoder_railcom.catalogue scenarios docs/catalogue.md && git diff --exit-code docs/catalogue.md
+      - run: python -m decoder_railcom.clause_index scenarios docs/reference/clause-index.md && git diff --exit-code docs/reference/clause-index.md
+      - run: python -m decoder_railcom.catalogue scenarios docs/reference/catalogue.md && git diff --exit-code docs/reference/catalogue.md

@@ -289,6 +289,9 @@ class ZimoKlug:
         with self.lock:
             return self.stream[since:], len(self.stream)
 
+    def lost(self) -> int:
+        return 0  # the KLUG numbers nothing, so a loss cannot be seen
+
     def power_cut(self, seconds: float) -> None:
         with self.lock:
             if self._ask("RESET") != "OK":

@@ -1,26 +1,28 @@
 # Output Formats
 
 Each run writes a folder `runs/<date>-<time>-<maker>-<model>/` with
-three files: `log.txt`, every step and cutout as the console would
+four files: `log.txt`, every step and cutout as the console would
 show them; `vectors.jsonl`, which keeps every cutout the run saw as a
 request/reply pair and holds nothing that depends on the command
-station used, and `results.json`, the full record of the run with
-its verdicts and the controller that ran it. `runs/latest.txt` names
+station used; `results.json`, the full record of the run with
+its verdicts and the controller that ran it; and `wire.log`, every
+line that went to and came from the command station (see "wire.log"
+below). `runs/latest.txt` names
 the newest run folder. `runs/` is git-ignored;
 results name a real decoder and are not committed.
 
 ## results.json
 
-One JSON object, `"format": "decoder-railcom-scenarios/12"`.
+One JSON object, `"format": "decoder-railcom-scenarios/13"`.
 
 | Field | Content |
 | ----- | ------- |
 | `date` | Start of the run, ISO 8601 with the offset |
 | `decoder` | `maker`, `model`, `firmware`, as given to the runner |
 | `controller` | What the driver's `describe()` gave: driver name, transport, firmware build |
-| `parameters` | The decoder profile's name, address, empty address and facts, the seed the station and session IDs were drawn from, and the `retry` settings |
+| `parameters` | The decoder profile's name, address, empty address, facts and `power_up_s`, the seed the station and session IDs were drawn from, and the `retry` settings |
 | `scenarios` | One entry per scenario run, in order |
-| `summary` | Verdicts and invariant findings by feature, NOT_RUN steps by reason, every DYN subindex seen with its count (`dyn_seen`), the steps that were retried (`retried`) and the restores not confirmed (`restore_unconfirmed`) |
+| `summary` | Verdicts and invariant findings by feature, NOT_RUN steps by reason, every DYN subindex seen with its count (`dyn_seen`), the steps that were retried (`retried`), the restores not confirmed (`restore_unconfirmed`) and the cutout records the station lost (`lost_records`) |
 
 Each scenario entry has its `name`, `file`, `standard`, `area`,
 `depth`, `status`, `decoder`, `config` and
@@ -61,8 +63,10 @@ tentative steps that ran, each with its `scenario`, `step`, `verdict`
 and `consistent_with`, the reading the verdict is consistent with, or
 null where a mismatch tells nothing. The run's `layer` (`triage`,
 `light`, `full` or `tentative`) is at the top and in the summary;
-`harness` is the harness version, and
-`interrupted` names the scenario a Ctrl-C ended, when there was one.
+`harness` is the harness version,
+`interrupted` names the scenario a Ctrl-C ended, when there was one,
+and `stopped` names the scenario in which the link to the station
+failed and says why; the steps of that scenario are not kept.
 
 Hex is upper case, no XOR byte, and an empty channel is `""`. The
 format number rises when a field is added or changed; `format` in
@@ -100,3 +104,65 @@ cutout of a later packet, as a POM value does, so `packet` is what
 the decoder had just heard and `request` what it was answering; a
 converter needs both to tell a command-related reply from the
 datagrams a decoder sends after any packet.
+
+## wire.log
+
+`wire.log` holds every line that crossed the link to the command
+station, in both directions, written before the driver parses it. A
+run made on a station that is not to hand can therefore be diagnosed
+from its run folder: a fault in the station shows as a line that is
+wrong or missing, a fault in the driver or the runner as a wrong
+reading of a line that is right. The `test-station` and `dccex-tcp`
+drivers write it; the `zimo-klug` driver does not, so a KLUG run's
+wire log holds only the notes.
+
+Each entry is one line, `<us> <dir> <text>`. `us` is the time in
+microseconds since the log was opened, on the host's clock. `dir` is
+`>` for a line to the station, `<` for a line from it and `#` for a
+note. `text` is the line without its line end; a byte outside
+printable ASCII is written `\xNN` and a backslash `\\`, so every
+entry gives back the exact bytes. The notes give the harness version,
+the controller, the run's settings (`settings`, one JSON line: the
+decoder profile, the retry settings, the seed and the scenarios in
+order), the start of each step, every clock reading the runner took
+(`clock`, in microseconds on the log's scale) and what every `mark`
+and `cutouts` call of the `test-station` driver returned, empty ones
+included, every error, and every line of `log.txt`, so the station's
+lines can be read beside the steps.
+
+```text
+          12 # step pom-read pom-read-01
+        1530 > SEND 4 1 03E40000
+        1712 < OK SEND 4
+        6230 < C 4711 4 03E40000E7 - - .
+       11104 < C 4712 - 033F95A9 99A5 ACA5 .
+```
+
+The `dccex-tcp` driver logs each chunk the station sends, split at
+line ends, so a line cut by a chunk boundary shows as two entries.
+
+A `test-station` wire log can be played back exactly:
+`run_scenarios.py --station replay:<run>/wire.log`, or
+`decoder-railcom --controller test-station --host
+replay:<run>/wire.log`, runs the recorded scenarios with the recorded
+settings and seed, read from the `settings` note, against the
+recording instead of a station. The replay runs on the recording's
+clock: each clock reading returns the recorded reading, each `mark`
+and `cutouts` call returns exactly what the recorded call did, and
+each station line becomes readable at the time it was recorded. The
+runner therefore takes every decision on the same facts as in the
+recording and sends the same lines, so a fault in the driver or the
+runner can be reproduced from a run folder alone. A replay of a full
+bench run gave the same results, summary and vectors as the run.
+Each line the driver sends must be the next host line in the
+recording; the first that differs, or a call the recording did not
+make, stops the run with both sides in the error, which shows where
+the driver now does something else. A log written before the
+`settings` note was added needs the run's decoder settings and
+`--seed` given, and is played back on its lines alone, which can part
+from the recording where the runner's own computing time decided
+something.
+
+A `test-station` wire log holds about two lines for every cutout,
+the record and its share of the notes: a default quick start on the
+bench wrote 33,190 lines for 17,235 cutouts, 1.5 MB.

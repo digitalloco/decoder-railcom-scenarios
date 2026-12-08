@@ -18,6 +18,7 @@ every station.
 | `mark()` | A cursor at the next cutout to happen |
 | `cutouts(since)` | Every cutout from the cursor, oldest first, silent ones included, and the cursor to continue from |
 | `power_cut(seconds)` | Takes the track power off for that long and puts it back, with RailCom still on |
+| `lost()` | Cutout records the station has reported lost so far; 0 from a driver that cannot tell |
 | `close()` | Leaves the bench as the driver's options say |
 
 A `Cutout` is the DCC packet before it (without XOR), the bytes heard
@@ -145,17 +146,60 @@ the packet rather than counting from the command. A USB driver for
 the same fork is planned; it would stream `<C RC STREAM ON>` into a
 buffer and serve cursors from that.
 
+## A station with the open test-station protocol, `test-station`
+
+`drivers/test_station.py`. The open test-station protocol is a plain
+ASCII line protocol for any DCC test station, a draft open to
+comment: `docs/test-station-protocol.md`. The driver speaks Part 1
+of it, level 1, over TCP, the one transport built so far. The station
+takes four commands, each answered `OK` or `ERR`, and pushes one `C`
+line for every cutout, silent ones included: a sequence number, the
+id of the `SEND` that put the packet on the track (or `-`), the
+packet with its XOR byte, the raw channel 1 and channel 2 bytes, and
+flags. The station sends nothing of its own except its background
+packet, which the driver sets.
+
+| Interface | Protocol |
+| --------- | -------- |
+| open | `HELLO 1`, sent once more if not answered in 1.5 s; `IDLE` with the `drive` speed packet, or `IDLE -` |
+| `describe` | The `HELLO` reply: `name`, `fw`, `caps` |
+| `send` | `SEND <id> <n> <hex>`; the reply must carry the id; `ERR` is a refusal; after `ERR ... BUSY` the same command again after the next record, for up to 3 s |
+| `mark` | One past the last `C` record received |
+| `cutouts` | The `C` records received from the cursor on; the XOR byte is checked and stripped |
+| `power_cut` | `PWR <ms>`; the reply comes when the power is back |
+| `lost` | The records missing in gaps in the sequence number, and the `C` lines that did not parse |
+| close | `IDLE -` |
+
+`host` is a TCP host name or address, with `port`, or
+`replay:<run>/wire.log` to play a recorded run back
+(`docs/reference/output-formats.md`, "wire.log"). A reader thread takes every
+line as it comes and sorts it into replies and records. The sequence
+number is 16 bits; the driver counts on past 65535 for its cursor.
+A gap in it means the station dropped records, and a `C` line that
+does not parse is counted the same way: the driver warns on the
+console and in the wire log, and the runner makes every step during
+which records were lost an `ERROR`, since a lost record may be the
+one the step depended on. The count is in `results.json`. A link
+that fails, or a replay that parts from its recording, stops the run
+(`stopped` in `results.json`); no further step could be sent.
+
+`tests/fake_station.py` is a station in software that speaks the same
+level 1, used by the tests over the driver's link interface and over
+TCP.
+
 ## Adding a driver
 
 1. Write `src/decoder_railcom/drivers/<name>.py` with a class that has
-   the six members above. Keep every protocol detail of the station
+   the seven members above. Keep every protocol detail of the station
    in that file: command syntax, sequence numbers, buffer limits,
    byte order, what counts as a refusal. `zimo_klug.py` (serial) and
    `dccex_tcp.py` (TCP) are the patterns.
-   `open_controller(name, host, port, drive)` in `drivers/__init__.py`
-   maps the configured name to the class; `host` carries a TCP host
-   or a serial device path, and a driver that needs more extends the
-   arguments.
+   `open_controller(name, host, port, drive, wire)` in
+   `drivers/__init__.py` maps the configured name to the class; `host`
+   carries a TCP host or a serial device path, and a driver that needs
+   more extends the arguments. `wire` is the run's wire log
+   (`drivers/wire.py`): write every line sent and received to it
+   before parsing, so a run can be diagnosed from its folder.
 2. Make `cutouts` honest about silence. Every cutout must be
    reported, including those with no bytes, or the runner cannot
    tell a decoder that stayed silent from a cutout that never
@@ -204,4 +248,4 @@ simulated station sends between steps, because a late reply is
 counted in cutouts to the address. Give the build a decoder profile
 in `decoder-railcom.toml` with `drive = "none"` in the controller table,
 name the firmware with `--firmware` so each build's results say which
-it was, and use the exit status (`verdicts.md`).
+it was, and use the exit status (`../verdicts.md`).

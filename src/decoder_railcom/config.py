@@ -52,6 +52,9 @@ class Decoder:
     benign_cv: int | None = None  # a CV that may be written and restored
     missing_cv: int | None = None  # a CV the decoder does not have
     speed: str = "3F 95"  # speed instruction for every speed packet
+    # Seconds to wait after a power cut before the step's packet: one
+    # decoder sent nothing for 2.2 s after the power came back.
+    power_up_s: float = 3.0
     facts: dict[str, Any] = field(default_factory=dict)
 
 
@@ -87,16 +90,21 @@ _DECODER_KEYS = {
     "benign_cv": int,
     "missing_cv": int,
     "speed": str,
+    "power_up_s": float,
     **FACT_TYPES,
 }
 
 
 def _typed(table: dict[str, Any], keys: dict[str, type], where: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    for k, v in table.items():
+    for k, raw in table.items():
         want = keys.get(k)
+        v = raw
         if want is None:
             raise ConfigError(f"{where}: unknown key {k!r}")
+        # A whole number is a float too, as TOML writes 3 for 3.0.
+        if want is float and isinstance(raw, int) and not isinstance(raw, bool):
+            v = float(raw)
         # bool is an int in Python; keep the two apart.
         if not isinstance(v, want) or (want is int and isinstance(v, bool)):
             raise ConfigError(f"{where}.{k}: expected {want.__name__}")

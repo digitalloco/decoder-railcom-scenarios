@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "scenario.schema.json",
   "title": "Decoder RailCom scenario",
-  "description": "One scenario: DCC packets sent through a command station and the RailCom replies expected from a real decoder. Specified in docs/scenario-format.md.",
+  "description": "One scenario: DCC packets sent through a command station and the RailCom replies expected from a real decoder. Specified in docs/reference/scenario-format.md.",
   "type": "object",
   "required": [
     "name",
@@ -29,7 +29,7 @@
       "minLength": 1
     },
     "feature": {
-      "description": "The feature tested, for grouping results. Listed in docs/scenario-format.md, \"Features\".",
+      "description": "The feature tested, for grouping results. Listed in docs/reference/scenario-format.md, \"Features\".",
       "enum": [
         "ch1",
         "pom",
@@ -54,7 +54,7 @@
       ]
     },
     "depth": {
-      "description": "The lowest run the scenario is in: triage runs in minutes and writes no CV, light tests each clause once, full holds the long sweeps. Listed in docs/scenario-format.md, \"Depth and status\".",
+      "description": "The lowest run the scenario is in: triage runs in minutes and writes no CV, light tests each clause once, full holds the long sweeps. Listed in docs/reference/scenario-format.md, \"Depth and status\".",
       "enum": [
         "triage",
         "light",
@@ -62,7 +62,7 @@
       ]
     },
     "status": {
-      "description": "firm: every step gives a verdict. tentative: the scenario records which reading of an unclear clause the decoder follows (docs/coverage.md, the U list) and has at least one uncertainty step; it runs only at --layer tentative.",
+      "description": "firm: every step gives a verdict. tentative: the scenario records which reading of an unclear clause the decoder follows (docs/reference/coverage.md, the U list) and has at least one uncertainty step; it runs only at --layer tentative.",
       "enum": [
         "firm",
         "tentative"
@@ -80,7 +80,7 @@
       ]
     },
     "config": {
-      "description": "Facts the decoder profile must state for the scenario to mean anything, e.g. {\"cv28_bit4\": false}. A profile that does not state a fact, or states another value, leaves the scenario NOT_RUN. The facts are listed in docs/scenario-format.md.",
+      "description": "Facts the decoder profile must state for the scenario to mean anything, e.g. {\"cv28_bit4\": false}. A profile that does not state a fact, or states another value, leaves the scenario NOT_RUN. The facts are listed in docs/reference/scenario-format.md.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -291,7 +291,7 @@
           "type": "string"
         },
         "uncertainty": {
-          "description": "A tentative step: it tells readings of an unclear clause (docs/coverage.md, the U list) apart. A PASS is consistent with the pass reading, a mismatch with the miss reading if one is given. The step must be advisory or optional, since no reading is a fault.",
+          "description": "A tentative step: it tells readings of an unclear clause (docs/reference/coverage.md, the U list) apart. A PASS is consistent with the pass reading, a mismatch with the miss reading if one is given. The step must be advisory or optional, since no reading is a fault.",
           "type": "object",
           "required": [
             "id",

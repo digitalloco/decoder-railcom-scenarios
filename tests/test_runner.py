@@ -2040,13 +2040,15 @@ def test_website_row_only_on_request(
 
 
 def test_catalogue_is_current() -> None:
-    """docs/catalogue.md is what the generator writes from the scenario
+    """docs/reference/catalogue.md is what the generator writes from the scenario
     files now in the repository, and every scenario and step is in it."""
     from decoder_railcom import catalogue
 
     scenarios = [load(p) for p in SCENARIOS]
     generated = catalogue.build(scenarios)
-    committed = (SCENARIO_DIR.parent / "docs" / "catalogue.md").read_text()
+    committed = (
+        SCENARIO_DIR.parent / "docs" / "reference" / "catalogue.md"
+    ).read_text()
     assert committed == generated, "run python -m decoder_railcom.catalogue"
     for sc in scenarios:
         assert f"### `{sc.name}`" in generated
@@ -2055,13 +2057,15 @@ def test_catalogue_is_current() -> None:
 
 
 def test_clause_index_is_current() -> None:
-    """docs/clause-index.md is what the generator writes from the
+    """docs/reference/clause-index.md is what the generator writes from the
     scenario files now in the repository."""
     from decoder_railcom import clause_index
 
     scenarios = [load(p) for p in SCENARIOS]
     generated = clause_index.build(scenarios)
-    committed = (SCENARIO_DIR.parent / "docs" / "clause-index.md").read_text()
+    committed = (
+        SCENARIO_DIR.parent / "docs" / "reference" / "clause-index.md"
+    ).read_text()
     assert committed == generated, "run python -m decoder_railcom.clause_index"
     # Numeric order: 5.1.10 after 5.1.2; tables and annexes last.
     keyed = sorted(

@@ -7,9 +7,9 @@ this file, for Claude Code.
 
 Scenarios for the RailCom replies of real DCC decoders,
 and a Python runner with a driver per command station
-(`docs/controllers.md`). Start with `README.md`. The scenario format
-is `docs/scenario-format.md`; the requirement table is
-`docs/coverage.md`.
+(`docs/reference/controllers.md`). Start with `README.md`. The scenario format
+is `docs/reference/scenario-format.md`; the requirement table is
+`docs/reference/coverage.md`.
 
 ## Rules
 

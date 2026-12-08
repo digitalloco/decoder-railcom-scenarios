@@ -4,7 +4,7 @@ For each step: mark the controller's cutout stream, send the packet,
 read forward until the packet's own cutout, take the cutouts after it
 to the same address, expand the macros, match, check every cutout in
 the window against the invariants, record. Writes a results JSON and
-a vectors file per run (docs/output-formats.md). The controller and
+a vectors file per run (docs/reference/output-formats.md). The controller and
 the decoder profile come from decoder-railcom.toml, overridden by the
 options below.
 
@@ -18,19 +18,18 @@ the scenarios/ folder of the current directory.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime
 import json
 import random
 import subprocess
 import sys
-import time
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, TextIO
 
 from decoder_railcom import config
+from decoder_railcom.clock import clock_of
 from decoder_railcom.code import ACK_CODES, NACK_CODE, VALUE
 from decoder_railcom.dcc import (
     address_bytes,
@@ -44,9 +43,12 @@ from decoder_railcom.drivers import (
     DRIVERS,
     Controller,
     ControllerError,
+    LinkLost,
+    WireLog,
     open_controller,
 )
 from decoder_railcom.drivers.base import Cursor, Cutout
+from decoder_railcom.drivers.wire import read_log
 from decoder_railcom.invariants import Finding, check, packet_kind
 from decoder_railcom.macros import (
     ACCESSORY_CH2_SYMBOLS,
@@ -343,7 +345,11 @@ class Reporter:
     only when `console` is set, so a quiet front end can print one
     line per scenario and keep the steps in the log. The log is
     flushed after every line, so a run that is cut short leaves a
-    complete log."""
+    complete log. With a wire log set, every log line and the start of
+    every step go into it too, so the station's lines can be read in
+    the context of the steps."""
+
+    wire: WireLog | None = None
 
     def __init__(self, console: bool = True, log: TextIO | None = None) -> None:
         self.console = console
@@ -374,10 +380,16 @@ class Reporter:
         """Called after each scenario; a quiet front end prints its
         one line here."""
 
+    def wire_note(self, text: str) -> None:
+        """A note in the wire log only."""
+        if self.wire is not None:
+            self.wire.note(text)
+
     def _log(self, text: str) -> None:
         if self.log is not None:
             self.log.write(text + "\n")
             self.log.flush()
+        self.wire_note(text)
 
 
 class Interrupted(Exception):
@@ -406,22 +418,23 @@ class Stream:
         # Told (cutouts collected, cutouts wanted) as a window fills, so
         # a front end can show progress inside a long step.
         self.progress = progress
+        self.clock = clock_of(ctl)
         self._refreshed = 0.0  # when the last refresh packet was sent
 
     def next(self, deadline: float) -> Cutout | None:
         while not self.buffer:
-            if time.monotonic() >= deadline:
+            if self.clock.monotonic() >= deadline:
                 return None
             got, self.cursor = self.ctl.cutouts(self.cursor)
             self.buffer.extend(got)
             if not got:
-                time.sleep(0.05)
+                self.clock.sleep(0.05)
         return self.buffer.pop(0)
 
     def find_sent(self, packet: bytes) -> bool:
         """Read up to the sent packet's own cutout, which stays unread:
         a reply to LOGON_ENABLE or SELECT comes in that cutout."""
-        deadline = time.monotonic() + SEND_TIMEOUT_S
+        deadline = self.clock.monotonic() + SEND_TIMEOUT_S
         while (c := self.next(deadline)) is not None:
             if c.packet == packet:
                 self.buffer.insert(0, c)
@@ -433,7 +446,7 @@ class Stream:
         be read and the last one went at least REFRESH_GAP_S ago."""
         if refresh is None or self.buffer:
             return
-        now = time.monotonic()
+        now = self.clock.monotonic()
         if now - self._refreshed >= REFRESH_GAP_S:
             self._refreshed = now
             refresh()
@@ -451,7 +464,7 @@ class Stream:
         those to the decoder's own address. `refresh` sends a packet to
         addr; it is called while the window fills, for an address the
         station does not refresh itself."""
-        deadline = time.monotonic() + CUTOUT_TIMEOUT_S + PER_CUTOUT_S * want
+        deadline = self.clock.monotonic() + CUTOUT_TIMEOUT_S + PER_CUTOUT_S * want
         out: list[Cutout] = []
         while len(out) < want:
             self._refresh(refresh)
@@ -472,8 +485,8 @@ class Stream:
         self, addr: int, end: float, refresh: Callable[[], None] | None = None
     ) -> Cutout | None:
         """The next cutout after a packet to addr that arrives before
-        the time `end` (time.monotonic), or None."""
-        while time.monotonic() < end:
+        the time `end` (on the stream's clock), or None."""
+        while self.clock.monotonic() < end:
             self._refresh(refresh)
             c = self.next(end)
             if c is None:
@@ -502,7 +515,7 @@ def unmet(sc: Scenario, facts: dict[str, Any]) -> str:
 class Sent:
     """What watch() must know about the packet a step sent, for the
     reply-time rule: the packet, when its own cutout was seen
-    (time.monotonic), and the run address, which the station refreshes
+    (on the controller's clock), and the run address, which the station refreshes
     itself."""
 
     packet: bytes
@@ -526,8 +539,12 @@ def reply_refresh(
         # A refused refresh leaves the window to fill as it can. The step
         # is then judged on what came, and the scenario's always steps
         # still run, which an exception here would prevent.
-        with contextlib.suppress(ControllerError):
+        try:
             stream.ctl.send(packet, 1)
+        except LinkLost:
+            raise
+        except ControllerError:
+            pass
 
     return refresh
 
@@ -598,11 +615,13 @@ def retry_send(
         stream = Stream(ctl, ctl.mark(), progress)
         try:
             ctl.send(sent, retry.repeat)
+        except LinkLost:
+            raise
         except ControllerError as e:
             res.retries.append(StepResult(res.step, ERROR, sent, detail=str(e)))
             break
         if stream.find_sent(sent):
-            seen = Sent(sent, time.monotonic(), run_address)
+            seen = Sent(sent, clock_of(ctl).monotonic(), run_address)
             again = watch(stream, res.step, values, addr, decoder, seen)
         else:
             why = f"{hex_text(sent)} never appeared in the cutout stream"
@@ -623,8 +642,11 @@ def run_scenario(
     facts: dict[str, Any] | None = None,
     retry: config.Retry | None = None,
     report: Reporter | None = None,
+    power_up_s: float = 0.0,
 ) -> list[StepResult]:
-    """Run one scenario's steps. With `retry`, a CV read, or a CV write
+    """Run one scenario's steps. After a step's power cut the runner
+    waits `power_up_s` before it sends, so that a decoder still
+    starting up is not judged. With `retry`, a CV read, or a CV write
     in an always step (a restore), that drew no matching reply is sent
     again (config.Retry); without, never. A restore that is still not
     confirmed is warned about at once and listed in the summary. A
@@ -643,6 +665,8 @@ def run_scenario(
         out.step(res)
 
     for step in sc.steps:
+        out.wire_note(f"step {sc.name} {step.name}")
+        lost_before = ctl.lost()
         try:
             # An always step runs after a block, to put things back; never
             # on a decoder the scenario was not meant for.
@@ -685,8 +709,12 @@ def run_scenario(
                 try:
                     if step.power_cut_ms:
                         ctl.power_cut(step.power_cut_ms / 1000)
+                        out.wire_note(f"power back; waiting {power_up_s} s")
+                        clock_of(ctl).sleep(power_up_s)
                     stream = Stream(ctl, ctl.mark(), out.progress)
                     ctl.send(sent, step.send.repeat)
+                except LinkLost:
+                    raise
                 except ControllerError as e:
                     blocked = blocked or str(e)
                     add(StepResult(step, ERROR, sent=sent, detail=str(e)))
@@ -696,7 +724,7 @@ def run_scenario(
                     blocked = blocked or why
                     add(StepResult(step, ERROR, sent=sent, detail=why))
                     continue
-                seen = Sent(sent, time.monotonic(), params.address)
+                seen = Sent(sent, clock_of(ctl).monotonic(), params.address)
             assert stream is not None  # load() makes step 1 send
             res = watch(stream, step, values, addr, sc.decoder, seen)
             res.sent = sent
@@ -775,6 +803,17 @@ def run_scenario(
                     res.captured = dict(taken)
                     shown = ", ".join(f"${k} = {v}" for k, v in taken.items())
                     res.detail = f"captured {shown}{on}"
+            lost = ctl.lost() - lost_before
+            if lost:
+                # A lost record may be the cutout that would have failed
+                # the step, so no verdict can be given; what was captured
+                # is kept, since it came from a record that did arrive.
+                res.verdict = ERROR
+                earlier = f" ({res.detail})" if res.detail else ""
+                res.detail = (
+                    f"the station lost {lost} cutout record(s) during the step;"
+                    f" not judged{earlier}"
+                )
             add(res)
         except KeyboardInterrupt:
             # The restores must still run, so the loop goes on with
@@ -1144,7 +1183,7 @@ def step_json(res: StepResult) -> dict[str, Any]:
 def vector_lines(
     run: dict[str, Any], scenario: str, results: list[StepResult]
 ) -> list[str]:
-    """One line per cutout seen, controller-free (docs/output-formats.md)."""
+    """One line per cutout seen, controller-free (docs/reference/output-formats.md)."""
     out = []
     request: bytes | None = None  # a watching step answers the last send
     repeat = 0
@@ -1231,10 +1270,76 @@ def new_run_dir(out: Path, dec: config.Decoder) -> Path:
     """runs/<date-time>-<maker>-<model>/, created, and runs/latest.txt
     pointing at it."""
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
-    run_dir = out / f"{stamp}-{dec.maker}-{dec.model}".replace(" ", "_")
+    name = f"{stamp}-{dec.maker}-{dec.model}".replace(" ", "_")
+    run_dir = out / name
+    n = 1
+    while run_dir.exists():  # two runs in one second, as a quick replay
+        n += 1
+        run_dir = out / f"{name}-{n}"
     run_dir.mkdir(parents=True)
     (out / "latest.txt").write_text(f"{run_dir}\n")
     return run_dir
+
+
+SCENARIOS = Path(__file__).resolve().parents[2] / "scenarios"
+# The wire log note that records what a run was given, so that a
+# replay of the log runs the same scenarios with the same settings.
+SETTINGS_NOTE = "settings "
+
+
+def settings_note(
+    dec: config.Decoder, retry: config.Retry, seed: int, names: list[str]
+) -> str:
+    """The settings note: the decoder profile, the retry settings, the
+    seed and the scenarios in the order they run, as one JSON line."""
+    data = {
+        "seed": f"{seed:08X}",
+        "decoder": asdict(dec),
+        "retry": asdict(retry),
+        "scenarios": names,
+    }
+    return SETTINGS_NOTE + json.dumps(data, sort_keys=True)
+
+
+@dataclass(frozen=True)
+class Recorded:
+    dec: config.Decoder
+    retry: config.Retry
+    seed: int
+    names: list[str]
+
+
+def recorded_settings(host: str) -> Recorded | None:
+    """For a `replay:<wire.log>` host, the settings the recorded run
+    was given; None for any other host, and for a log written before
+    the note was added, whose replay must be given the settings."""
+    if not host.startswith("replay:"):
+        return None
+    path = Path(host.removeprefix("replay:"))
+    for _, direction, data in read_log(path.read_text()):
+        text = data.decode()
+        if direction == "#" and text.startswith(SETTINGS_NOTE):
+            got = json.loads(text.removeprefix(SETTINGS_NOTE))
+            return Recorded(
+                config.Decoder(**got["decoder"]),
+                config.Retry(**got["retry"]),
+                int(got["seed"], 16),
+                list(got["scenarios"]),
+            )
+    print(
+        f"replay: {path} has no settings note; using the settings given",
+        file=sys.stderr,
+    )
+    return None
+
+
+def in_order(scenarios: list[Scenario], names: list[str]) -> list[Scenario]:
+    """The scenarios named, in the order named."""
+    by_name = {sc.name: sc for sc in scenarios}
+    missing = [n for n in names if n not in by_name]
+    if missing:
+        raise ValueError(f"the recording ran scenarios not here: {missing}")
+    return [by_name[n] for n in names]
 
 
 def run_suite(
@@ -1265,7 +1370,7 @@ def run_suite(
     report.line(f"seed {seed:08X}")
     maker, uid = _parse_did(dec.did) if dec.did else (None, None)
     run: dict[str, Any] = {
-        "format": "decoder-railcom-scenarios/12",
+        "format": "decoder-railcom-scenarios/13",
         "layer": layer,
         "date": now.isoformat(timespec="seconds"),
         "harness": version(),
@@ -1279,6 +1384,7 @@ def run_suite(
             "benign_cv": dec.benign_cv,
             "missing_cv": dec.missing_cv,
             "speed": dec.speed,
+            "power_up_s": dec.power_up_s,
             "facts": dec.facts,
             "seed": f"{seed:08X}",
             "retry": vars(retry),
@@ -1292,6 +1398,7 @@ def run_suite(
         (run_dir / "vectors.jsonl").write_text("".join(v + "\n" for v in vectors))
 
     interrupted = False
+    stopped: str | None = None
     try:
         for sc in scenarios:
             zid, zid2 = ids.sample(range(1, 0xFFFF), 2)
@@ -1313,11 +1420,20 @@ def run_suite(
             report.detail(f"\n{sc.name}" + (dcca if sc.uses_dcca else ""))
             report.scenario_start(sc)
             try:
-                results = run_scenario(ctl, sc, params, dec.facts, retry, report)
+                results = run_scenario(
+                    ctl, sc, params, dec.facts, retry, report, dec.power_up_s
+                )
             except Interrupted as e:
                 results = e.results
                 interrupted = True
                 run["interrupted"] = sc.name
+            except LinkLost as e:
+                # The steps of this scenario so far are not kept: its
+                # restores could not run, and the run ends here.
+                stopped = f"{sc.name}: {e}"
+                run["stopped"] = stopped
+                report.line(f"\nrun stopped in {stopped}")
+                break
             run["scenarios"].append(
                 {
                     "name": sc.name,
@@ -1345,6 +1461,7 @@ def run_suite(
         ctl.close()
         write()
     run["summary"] = summarise(run["scenarios"], dec.address, layer)
+    run["summary"]["lost_records"] = ctl.lost()
     del run["summary"]["website_row"]  # on request only, see print_summary
     write()
     print_summary(run["summary"], report.detail)
@@ -1363,6 +1480,14 @@ def run_suite(
         f"\n{run_dir}: {summary}; invariant findings {findings}"
         f" (advisory invariant findings {advisory}, not counted)"
     )
+    if ctl.lost():
+        report.line(
+            f"the station lost {ctl.lost()} cutout record(s); the steps they"
+            " fell in are ERROR"
+        )
+    if stopped is not None:
+        report.line(f"run stopped early: {stopped}")
+        return 2
     if interrupted:
         return 130
     return 1 if counts.get(FAIL) or counts.get(ERROR) or findings else 0
@@ -1494,13 +1619,39 @@ def main(argv: list[str] | None = None) -> int:
     dec = replace(
         dec, address=address, maker=maker_name, model=model, firmware=firmware, did=did
     )
-    ctl = open_controller(driver, host, port, drive)
+    retry = cfg.retry
+    seed = a.seed if a.seed is not None else random.randrange(1, 1 << 32)
+    try:
+        recorded = recorded_settings(host)
+        if recorded is not None:
+            # A replay runs what the recording ran, as it was given.
+            dec, retry, seed = recorded.dec, recorded.retry, recorded.seed
+            scenarios = in_order(
+                [load(path) for path in scenario_files([SCENARIOS])],
+                recorded.names,
+            )
+    except (OSError, ValueError, ScenarioError) as e:
+        print(f"replay: {e}", file=sys.stderr)
+        return 2
     run_dir = new_run_dir(a.out, dec)
-    with open(run_dir / "log.txt", "w") as log:
+    # Every line to and from the station, for diagnosing a run on a
+    # station that is not here (drivers/wire.py).
+    with (
+        open(run_dir / "log.txt", "w") as log,
+        open(run_dir / "wire.log", "w") as wire_file,
+    ):
+        wire = WireLog(wire_file)
+        wire.note(f"harness {version()}")
+        wire.note(f"controller {driver} {host} {port}")
+        wire.note(settings_note(dec, retry, seed, [sc.name for sc in scenarios]))
+        try:
+            ctl = open_controller(driver, host, port, drive, wire)
+        except ControllerError as e:
+            print(f"controller: {e}", file=sys.stderr)
+            return 2
         report = Reporter(console=True, log=log)
-        return run_suite(
-            scenarios, ctl, dec, cfg.retry, a.layer, run_dir, a.seed, report
-        )
+        report.wire = wire
+        return run_suite(scenarios, ctl, dec, retry, a.layer, run_dir, seed, report)
 
 
 if __name__ == "__main__":

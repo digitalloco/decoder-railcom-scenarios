@@ -14,7 +14,9 @@ from __future__ import annotations
 import argparse
 import datetime
 import glob
+import io
 import json
+import random
 import re
 import signal
 import sys
@@ -25,7 +27,9 @@ from pathlib import Path
 from typing import Any
 
 from decoder_railcom import config
+from decoder_railcom.drivers import Controller, WireLog, open_controller
 from decoder_railcom.drivers.base import ControllerError
+from decoder_railcom.drivers.test_station import REPLAY
 from decoder_railcom.drivers.zimo_klug import ZimoKlug
 from decoder_railcom.identify import IdentifyError, identify
 from decoder_railcom.runner import (
@@ -35,14 +39,18 @@ from decoder_railcom.runner import (
     Reporter,
     StepResult,
     describe,
+    in_order,
     new_run_dir,
+    recorded_settings,
     run_suite,
     scenario_files,
+    settings_note,
     version,
 )
 from decoder_railcom.scenario import AREAS, Scenario, ScenarioError, load
 
 ROOT = Path(__file__).resolve().parents[2]
+RUNS = ROOT / "runs"
 KLUG_USB = (0x1FC9, 0x81C1)  # the KLUG's USB vendor and product id
 # Device names a KLUG may get, by operating system, when pyserial is
 # not there to ask for the USB id.
@@ -53,6 +61,8 @@ PORT_GLOBS = ("/dev/ttyACM*", "/dev/cu.usbmodem*")
 DEFAULT_BENIGN_CV = 105
 DEFAULT_EMPTY_ADDRESS = 99
 DEFAULT_LONG_ADDRESS = 1234
+# The TCP port of a test station (docs/test-station-protocol.md).
+STATION_PORT = 2561
 VERDICTS = ("PASS", "FAIL", "DEVIATION", "ABSENT", "NO_REPLY", "NOT_RUN", "ERROR")
 
 
@@ -79,6 +89,27 @@ def find_port(given: str | None) -> str:
     raise ControllerError(
         f"several ports look like a KLUG, pick one with --port: {found}"
     )
+
+
+def keep_wire(held: io.StringIO) -> None:
+    """A run that ends before its folder exists still leaves its wire
+    log, which is most needed then, in runs/<date-time>-not-run/."""
+    stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
+    folder = RUNS / f"{stamp}-not-run"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "wire.log").write_text(held.getvalue())
+    print(f"wire log: {folder / 'wire.log'}", file=sys.stderr)
+
+
+def station_address(text: str) -> tuple[str, str]:
+    """--station as (host, port): HOST alone takes STATION_PORT, and a
+    replay keeps the whole text."""
+    if text.startswith(REPLAY):
+        return text, str(STATION_PORT)
+    host, _, port = text.rpartition(":")
+    if not host or not port.isdigit():
+        return text, str(STATION_PORT)
+    return host, port
 
 
 def select(names: list[str]) -> list[Scenario]:
@@ -260,6 +291,11 @@ def _cutout_lines(st: dict[str, Any], decoder: str) -> list[str]:
     return lines
 
 
+# Distinct details shown per invariant rule in the summary; the rest are
+# counted, so a decoder that breaks one rule with many values stays short.
+INVARIANT_DETAILS = 3
+
+
 def summary_lines(run: dict[str, Any]) -> list[str]:
     """The end-of-run summary for the console: per area the verdict
     counts, the invariant findings by rule, every mandatory failure
@@ -280,15 +316,21 @@ def summary_lines(run: dict[str, Any]) -> list[str]:
         row = by_area.setdefault(area, {})
         for st in sc["steps"]:
             row[st["verdict"]] = row.get(st["verdict"], 0) + 1
-            for attempt in (st, *st.get("retries", [])):
+            for n, attempt in enumerate((st, *st.get("retries", []))):
                 for f in attempt.get("invariants", []):
                     if f.get("advisory"):
                         continue
                     inv = invariants.setdefault(
                         f["rule"],
-                        {"count": 0, "detail": f["detail"], "first": sc["name"]},
+                        {"cutouts": set(), "details": [], "first": sc["name"]},
                     )
-                    inv["count"] += 1
+                    # One cutout can break a rule more than once (two
+                    # reserved DYN subindexes in one reply), so the count
+                    # is of distinct cutouts, and every distinct detail
+                    # is kept, not only the first.
+                    inv["cutouts"].add((sc["name"], st["id"], n, f.get("cutout")))
+                    if f["detail"] not in inv["details"]:
+                        inv["details"].append(f["detail"])
             if st["level"] != "mandatory":
                 continue
             if st["verdict"] == FAIL:
@@ -312,8 +354,12 @@ def summary_lines(run: dict[str, Any]) -> list[str]:
             "invariant findings (a rule every cutout must keep, docs/verdicts.md):",
         ]
         for rule, inv in invariants.items():
+            details = inv["details"][:INVARIANT_DETAILS]
+            more = len(inv["details"]) - len(details)
+            if more:
+                details.append(f"{more} more")
             lines.append(
-                f"  {rule}: {inv['detail']}: {inv['count']} cutouts, "
+                f"  {rule}: {'; '.join(details)}: {len(inv['cutouts'])} cutouts, "
                 f"first in {inv['first']}"
             )
     failures: list[str] = []
@@ -372,7 +418,10 @@ def summary_lines(run: dict[str, Any]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="run_scenarios.py",
-        description="Run the decoder RailCom scenarios on a ZIMO KLUG.",
+        description=(
+            "Run the decoder RailCom scenarios on a ZIMO KLUG, or on a test "
+            "station that speaks docs/test-station-protocol.md (--station)."
+        ),
     )
     p.add_argument(
         "names", nargs="*", help="scenario, area or standard names; none means all"
@@ -386,9 +435,23 @@ def main(argv: list[str] | None = None) -> int:
         help="the KLUG's serial device (default: found by USB id)",
     )
     p.add_argument(
+        "--station",
+        default=None,
+        help=(
+            "a test station instead of a KLUG: HOST or HOST:PORT "
+            f"(default port {STATION_PORT}) over TCP, or replay:<run>/wire.log"
+        ),
+    )
+    p.add_argument(
         "--slow",
         action="store_true",
         help="include the scenarios marked slow (several minutes each), last",
+    )
+    p.add_argument(
+        "--seed",
+        type=lambda x: int(x, 16),
+        default=None,
+        help="hex seed for the station and session IDs (default: random)",
     )
     a = p.parse_args(argv)
     # Ctrl-C must reach the run as KeyboardInterrupt even when the
@@ -418,29 +481,67 @@ def main(argv: list[str] | None = None) -> int:
         empty_address=dec.empty_address or DEFAULT_EMPTY_ADDRESS,
         long_address=dec.long_address or DEFAULT_LONG_ADDRESS,
     )
-    try:
-        port = find_port(a.port)
-    except ControllerError as e:
-        print(e, file=sys.stderr)
-        return 2
-
+    # Every line to and from a test station goes to wire.log. The run
+    # folder is named from the identity the decoder reports, so the log
+    # is held in memory until the folder exists.
+    held = io.StringIO()
+    wire = WireLog(held)
+    wire.note(f"harness {version()}")
+    retry = cfg.retry
+    seed = a.seed if a.seed is not None else random.randrange(1, 1 << 32)
+    if a.station is not None:
+        try:
+            recorded = recorded_settings(a.station)
+            if recorded is not None:
+                # A replay runs what the recording ran, as it was given.
+                dec, retry, seed = recorded.dec, recorded.retry, recorded.seed
+                address = dec.address
+                everything = select([])
+                scenarios = in_order(everything, recorded.names)
+        except (OSError, ValueError, ScenarioError) as e:
+            print(f"replay: {e}", file=sys.stderr)
+            return 2
+    wire.note(settings_note(dec, retry, seed, [sc.name for sc in scenarios]))
     print(f"decoder-railcom {version()}, {datetime.datetime.now():%Y-%m-%d %H:%M}")
     speed = int(dec.speed.split()[1], 16) & 0x7F
+    ctl: Controller
+    if a.station is not None:
+        host, port_text = station_address(a.station)
+        wire.note(f"controller test-station {host} {port_text}")
+        try:
+            ctl = open_controller(
+                "test-station", host, int(port_text), (address, speed), wire
+            )
+        except ControllerError as e:
+            print(f"cannot use the test station at {a.station}: {e}", file=sys.stderr)
+            keep_wire(held)
+            return 2
+        info = ctl.describe()
+        print(f"{info['name']} {info['fw']} at {a.station}, track on")
+    else:
+        try:
+            port = find_port(a.port)
+        except ControllerError as e:
+            print(e, file=sys.stderr)
+            return 2
+        try:
+            klug = ZimoKlug(port, drive=(address, speed))
+        except (OSError, ControllerError) as e:
+            print(f"cannot open the KLUG at {port}: {e}", file=sys.stderr)
+            return 2
+        print(f"{klug.build} at {port}, track on")
+        ctl = klug
     try:
-        ctl = ZimoKlug(port, drive=(address, speed))
-    except (OSError, ControllerError) as e:
-        print(f"cannot open the KLUG at {port}: {e}", file=sys.stderr)
-        return 2
-    print(f"{ctl.build} at {port}, track on")
-    try:
-        ident = identify(ctl, address, cfg.retry)
+        ident = identify(ctl, address, retry, dec.power_up_s, wire, seed)
     except (IdentifyError, ControllerError) as e:
         ctl.close()
         print(e, file=sys.stderr)
+        keep_wire(held)
         return 2
     except Interrupted:
         ctl.close()
         print("interrupted during identification", file=sys.stderr)
+        keep_wire(held)
         return 130
     for text in ident.lines():
         print(text)
@@ -462,13 +563,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{sc.name} skipped: for {sc.decoder} decoders only")
     for sc in left_out:
         print(f"{sc.name} left out: slow; add --slow, or name it, to run it")
-    run_dir = new_run_dir(ROOT / "runs", dec)
+    run_dir = new_run_dir(RUNS, dec)
     print(f"\nlog: {run_dir / 'log.txt'}")
     print(f"{len(scenarios)} scenarios; Ctrl-C stops after the current step")
     print("\n" + VERDICT_KEY)
     print(DISCLAIMER + "\n")
-    with open(run_dir / "log.txt", "w") as log:
+    with (
+        open(run_dir / "log.txt", "w") as log,
+        open(run_dir / "wire.log", "w") as wire_file,
+    ):
+        wire_file.write(held.getvalue())
+        wire.out = wire_file
         report = QuietReporter(log)
+        report.wire = wire
         report._log(f"decoder-railcom {version()}")
         report._log(DISCLAIMER)
         for text in ident.lines():
@@ -477,14 +584,14 @@ def main(argv: list[str] | None = None) -> int:
         for text in ident.log_lines:
             report._log(text)
         status = run_suite(
-            scenarios, ctl, dec, cfg.retry, "tentative", run_dir, None, report
+            scenarios, ctl, dec, retry, "tentative", run_dir, seed, report
         )
         run = json.loads((run_dir / "results.json").read_text())
         for text in summary_lines(run):
             report.line(text)
-        if ctl.late_lines:
+        if isinstance(ctl, ZimoKlug) and ctl.late_lines:
             report.line(
-                f"KLUG: {ctl.late_lines} late lines skipped (docs/controllers.md)"
+                f"KLUG: {ctl.late_lines} late lines skipped (docs/reference/controllers.md)"
             )
         report.line(f"\nlog and results: {run_dir}")
         report.line("what the verdicts mean: docs/verdicts.md")

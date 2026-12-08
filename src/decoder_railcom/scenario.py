@@ -73,7 +73,7 @@ WEB_FEATURES = (
 OTHER_FEATURES = ("ch2", "silence", "dyn", "block", "location", "cvauto", "accessory")
 FEATURES = WEB_FEATURES + OTHER_FEATURES
 # The layers a run can stop at, lowest first; a run at a layer
-# includes the layers below it (docs/scenario-format.md, "Depth and
+# includes the layers below it (docs/reference/scenario-format.md, "Depth and
 # status"). A scenario's `depth` is the lowest of the first three it
 # belongs to. The last layer, tentative, holds the scenarios with
 # `status` tentative, which record readings of the unclear clauses and
@@ -84,7 +84,7 @@ STATUSES = ("firm", "tentative")
 DEFAULT_LAYER = "full"
 # The folders under scenarios/: one per standard, and under it one per
 # functional area. A scenario is under the standard whose requirement
-# it tests (docs/scenario-format.md, "Folders").
+# it tests (docs/reference/scenario-format.md, "Folders").
 AREAS = {
     "rcn-217": (
         "silence",
@@ -135,7 +135,7 @@ class Cite:
 @dataclass(frozen=True)
 class Uncertainty:
     """A step that tells two readings of an unclear clause apart
-    (docs/coverage.md, the U list): a PASS is consistent with the
+    (docs/reference/coverage.md, the U list): a PASS is consistent with the
     `passes` reading, a mismatch with the `misses` one, if given."""
 
     id: str  # U-nn

@@ -26,7 +26,7 @@ A scenario with `status` tentative records which reading of an
 unclear clause the decoder follows. Its tentative steps are `PASS`,
 `DEVIATION`, `ABSENT` or `NO_REPLY`, and the log lists them under
 "readings observed". No reading is a fault, because the clause can be
-read more than one way (`coverage.md`, "Points where the standard is
+read more than one way (`reference/coverage.md`, "Points where the standard is
 unclear").
 
 The exit status of a run is 0 when no step failed, 1 on a `FAIL`, an
@@ -34,7 +34,7 @@ The exit status of a run is 0 when no step failed, 1 on a `FAIL`, an
 configuration does not load, and 130 after Ctrl-C. An invariant is a
 rule every cutout must keep whatever the step was for, such as valid
 4/8 codes; a finding is a cutout that breaks one
-(`scenario-format.md`, "Invariants").
+(`reference/scenario-format.md`, "Invariants").
 
 The summary at the end of a run lists every mandatory failure with
 the clause it cites, the packet sent and what was seen. The log file

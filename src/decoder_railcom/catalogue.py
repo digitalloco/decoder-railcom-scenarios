@@ -1,4 +1,4 @@
-"""Write docs/catalogue.md: every scenario as a readable page, for a
+"""Write docs/reference/catalogue.md: every scenario as a readable page, for a
 reader who wants to know what is sent and what is expected without
 opening the JSON files.
 
@@ -7,7 +7,7 @@ area, one table per scenario: the step, the packet sent, the reply
 expected, the level and the clauses cited with their paraphrase. A
 test checks the file in the repository is the generated one.
 
-usage: python -m decoder_railcom.catalogue [scenarios/ docs/catalogue.md]
+usage: python -m decoder_railcom.catalogue [scenarios/ docs/reference/catalogue.md]
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ INTRO = [
     'macros of `scenario-format.md`; "silent" means no byte in either',
     "channel. The window is how many cutouts to the decoder the reply",
     "may arrive in. A mandatory step gives FAIL on a mismatch, an",
-    "advisory step DEVIATION, an optional step ABSENT (`verdicts.md`).",
+    "advisory step DEVIATION, an optional step ABSENT (`../verdicts.md`).",
     '"always" marks a step that runs even after an earlier step failed,',
     "to put a changed CV back.",
     "",
@@ -177,7 +177,7 @@ def build(scenarios: list[Scenario]) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     folder = Path(args[0]) if args else Path("scenarios")
-    out = Path(args[1]) if len(args) > 1 else Path("docs/catalogue.md")
+    out = Path(args[1]) if len(args) > 1 else Path("docs/reference/catalogue.md")
     scenarios = [load(p) for p in sorted(folder.rglob("*.json"))]
     out.write_text(build(scenarios))
     print(f"{out}: {len(scenarios)} scenarios")

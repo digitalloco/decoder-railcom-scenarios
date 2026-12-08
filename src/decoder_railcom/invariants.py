@@ -1,13 +1,13 @@
 """Rules every cutout must keep, whatever the step was testing.
 
 The runner checks each cutout in each step's window against these and
-reports what it finds apart from the step verdicts (docs/coverage.md,
+reports what it finds apart from the step verdicts (docs/reference/coverage.md,
 "Covered: invariant"). They are rules on the form of a reply, not on its
 meaning: valid 4/8 codes, channel sizes, the datagram framing and
 order of RCN-217 section 3, the bundled 48 bits of RCN-218 4, and
 the CRC and reserved bits of the two DCC-A replies that carry a CRC
 in one cutout, ShortInfo and ID13.
-Each finding names the requirement in docs/coverage.md that it breaks.
+Each finding names the requirement in docs/reference/coverage.md that it breaks.
 
 A receiver that loses a byte makes a reply look malformed, so a
 finding on a cutout with a framing error says so; it is still a
@@ -42,10 +42,10 @@ XF1_OFF = bytes([0xDD, 0x01])  # RCN-217 5.3.1, the location request
 
 @dataclass(frozen=True)
 class Finding:
-    rule: str  # requirement id in docs/coverage.md
+    rule: str  # requirement id in docs/reference/coverage.md
     detail: str
     # True where the check rests on one reading of a clause the
-    # standard leaves open (a U id in docs/coverage.md). An advisory
+    # standard leaves open (a U id in docs/reference/coverage.md). An advisory
     # finding is reported but never sets the exit status.
     advisory: bool = False
 

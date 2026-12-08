@@ -20,7 +20,7 @@ format is in `scenario-format.md`.
 | Step | One send and one expected reply, with its clause and its level |
 | Level | `mandatory`, `advisory` or `optional`: the strength of the clause, from the German wording (muss, soll, kann) |
 | `FAIL`, `DEVIATION` | A mismatch on a mandatory step, which fails the run; a mismatch on an advisory step, which is recorded only |
-| Reading | One of the ways an unclear clause can be understood; `docs/coverage.md` lists them under U ids |
+| Reading | One of the ways an unclear clause can be understood; `docs/reference/coverage.md` lists them under U ids |
 | Depth | A field of the scenario: `triage`, `light` or `full`; how much of the suite a run covers |
 | Status | A field of the scenario: `firm` gives verdicts, `tentative` records a reading of an unclear clause |
 | Layer | A `--layer` value: `triage`, `light` or `full` selects by depth; `tentative` adds the tentative scenarios |
@@ -55,7 +55,7 @@ byte than the scenario.
 
 A decoder at address 3 answered this step on 2026-10-29. The run
 wrote two cutouts to `vectors.jsonl`, one line each (some fields left
-out for room; `docs/output-formats.md` lists them all):
+out for room; `docs/reference/output-formats.md` lists them all):
 
 ```json
 {"request": "03E40700", "repeat": 1, "cutout": 1,
@@ -91,7 +91,7 @@ No vectors file from a real decoder is published here yet.
 | `send.packet` | The DCC bytes to put on the rails, address first, in hex, without the XOR check byte; the station adds that byte |
 | `send.repeat` | How many back-to-back copies of the packet to send |
 | `expect.ch1`, `expect.ch2` | The pattern each channel of the cutout must match; a channel left out is not checked |
-| `$A`, `$E`, `$BRD`, ... | A value from the decoder profile or the run, filled in before the send; `$A` is one byte for a short address, two for a long one (`docs/scenario-format.md`, "The $ parameters") |
+| `$A`, `$E`, `$BRD`, ... | A value from the decoder profile or the run, filled in before the send; `$A` is one byte for a short address, two for a long one (`docs/reference/scenario-format.md`, "The $ parameters") |
 | `{SYM:id,data}` | One datagram with that 4-bit ID and 8-bit data; inside the braces `*` means any data |
 | `{DG}` | Any one datagram, or an ACK or NACK code; `{DG}*` around a required datagram allows anything else in the channel |
 | `{ACK}`, `{NACK}`, `{CODE}` | One ACK byte, one NACK byte, one valid 4/8 byte |

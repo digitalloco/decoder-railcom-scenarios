@@ -41,7 +41,7 @@ Some scenarios mean something only if the decoder is set up in a
 particular way, and the runner cannot yet read that from the decoder
 first. Such a scenario names the facts it needs in `config`, as
 `{"cv28_bit4": false}`, and the runner compares them with the decoder
-profile in `decoder-railcom.toml` (`running.md`). If the
+profile in `decoder-railcom.toml` (`../running.md`). If the
 profile does not state a fact, or states another value, every step is
 `NOT_RUN` with the reason, so a scenario never fails on a decoder it
 was not written for.
@@ -62,9 +62,9 @@ starts from a clause of RCN-218 looks in `rcn-218/`; a scenario that
 cites only the packet standards RCN-211 to RCN-214 is under
 `rcn-217/`, because the reply it checks is a RailCom reply. The
 folders are listed in the loader (`AREAS` in `scenario.py`) and in
-`scenarios.md`; a file anywhere else does not load.
-`docs/clause-index.md`, generated from the files, lists every clause
-cited with its scenarios; `docs/catalogue.md`, also generated, shows
+`../scenarios.md`; a file anywhere else does not load.
+`docs/reference/clause-index.md`, generated from the files, lists every clause
+cited with its scenarios; `docs/reference/catalogue.md`, also generated, shows
 every scenario as a table of its steps.
 
 | Standard | Areas |
@@ -164,7 +164,7 @@ passes it too. A run does not print or record the row.
 `decoder-railcom --summary runs/<run>/results.json --website-row`
 works it out from the recorded steps; below `full` it says `tbd`
 rather than `no` for the live values. The row is a suggestion for a
-person to check (`running.md` says what the author uses it for).
+person to check (`../running.md` says what the author uses it for).
 
 ## Steps
 
@@ -291,7 +291,12 @@ all.
 `power_cut_ms` takes the track power off for that many milliseconds
 before the step's `send`, for what a decoder does only after a power
 break. The driver does it (`controllers.md`), so the scenario still
-names no command station. A step with it must have a `send`.
+names no command station. A step with it must have a `send`. The
+runner then waits `power_up_s` seconds from the decoder profile
+(default 3) before the `send`, because a decoder needs time to start:
+one decoder sent nothing at all for 2.2 s after the power came back,
+and a station that sends at once would otherwise judge it while it
+was still starting.
 
 `needs` names an earlier step of the same scenario; the step is
 `NOT_RUN` (reason `needs`) unless that one passed. It is for a step

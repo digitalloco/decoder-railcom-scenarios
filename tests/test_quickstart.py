@@ -181,6 +181,42 @@ def test_counts_and_summary_lines() -> None:
     assert "cites: RCN-217" in text and "after 033F95" in text and "ID 1 = 0x00" in text
 
 
+def test_invariant_summary_counts_cutouts_and_names_every_detail() -> None:
+    def finding(cutout: int, sub: int) -> dict[str, Any]:
+        return {
+            "cutout": cutout,
+            "rule": "R217-57",
+            "detail": f"DYN subindex {sub} is reserved",
+            "advisory": False,
+        }
+
+    def step(n: int, cutout: int) -> dict[str, Any]:
+        return {
+            "id": f"dyn-{n:02d}",
+            "verdict": runner.PASS,
+            "level": "optional",
+            "invariants": [finding(cutout, 24), finding(cutout, 25)],
+        }
+
+    # Two findings in each of three cutouts: three cutouts, both
+    # subindexes named.
+    run: dict[str, Any] = {
+        "scenarios": [
+            {
+                "name": "dyn",
+                "standard": "rcn-217",
+                "area": "dyn",
+                "steps": [step(1, 2), step(2, 5), step(3, 10)],
+            }
+        ]
+    }
+    text = "\n".join(quickstart.summary_lines(run))
+    assert (
+        "R217-57: DYN subindex 24 is reserved; DYN subindex 25 is reserved: "
+        "3 cutouts, first in dyn"
+    ) in text
+
+
 def test_describe_cutout_bytes() -> None:
     from decoder_railcom.runner import describe
 

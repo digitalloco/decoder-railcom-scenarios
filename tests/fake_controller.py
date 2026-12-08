@@ -62,5 +62,8 @@ class FakeController:
         self._tick(2)
         return self.stream[since:], len(self.stream)
 
+    def lost(self) -> int:
+        return 0
+
     def close(self) -> None:
         pass

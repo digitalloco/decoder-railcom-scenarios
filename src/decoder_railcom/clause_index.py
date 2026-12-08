@@ -1,13 +1,13 @@
-"""Write docs/clause-index.md: every clause the scenarios cite, by
+"""Write docs/reference/clause-index.md: every clause the scenarios cite, by
 standard, with the scenarios that cite it.
 
 The index is generated from the scenario files, so a reader who
 starts from a clause of a standard finds the scenarios for it, and a
-clause no scenario cites is simply not there (docs/coverage.md holds
+clause no scenario cites is simply not there (docs/reference/coverage.md holds
 the requirement table, including the gaps). A test checks the file
 in the repository is the generated one.
 
-usage: python -m decoder_railcom.clause_index [scenarios/ docs/clause-index.md]
+usage: python -m decoder_railcom.clause_index [scenarios/ docs/reference/clause-index.md]
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ def build(scenarios: list[Scenario]) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     folder = Path(args[0]) if args else Path("scenarios")
-    out = Path(args[1]) if len(args) > 1 else Path("docs/clause-index.md")
+    out = Path(args[1]) if len(args) > 1 else Path("docs/reference/clause-index.md")
     scenarios = [load(p) for p in sorted(folder.rglob("*.json"))]
     out.write_text(build(scenarios))
     print(f"{out}: {len(scenarios)} scenarios")

@@ -11,11 +11,11 @@ ruling on the standard.
 
 One table per functional area, under the standard whose requirement
 the area tests. The folder names the standard and the area; `depth`
-and `status` are fields in the file (`docs/scenario-format.md`,
+and `status` are fields in the file (`docs/reference/scenario-format.md`,
 "Folders" and "Depth and status"). In the tables, *triage* marks a
 triage-depth scenario and *full* a full-depth one. *Tentative* marks
 a scenario that records a reading, with its U id from
-`docs/coverage.md`. All others are light and firm.
+`docs/reference/coverage.md`. All others are light and firm.
 
 ## The areas
 
@@ -250,10 +250,10 @@ a decoder that follows RCN-214 ignores; their read-backs are the test.
 
 The scenarios with `status` tentative record readings, not verdicts. Each is
 built on a clause that can be read more than one way
-(`docs/coverage.md`, "Points where the standard is unclear"). Its
+(`docs/reference/coverage.md`, "Points where the standard is unclear"). Its
 tentative steps say which reading a decoder's reply is consistent
 with, and no such step can fail a run. The run summary lists the
-readings observed by U id (`docs/scenario-format.md`, "Tentative
+readings observed by U id (`docs/reference/scenario-format.md`, "Tentative
 scenarios"). A tentative scenario also has ordinary set-up steps,
 such as a logon, and those steps are `mandatory`: a decoder that
 cannot log on fails the set-up step, not the reading. The readings
@@ -266,7 +266,7 @@ The author is actively developing this package. In the first
 instance, simply send a list of the tests you would like written.
 To write a scenario yourself:
 
-1. Check `docs/coverage.md` first. The requirement may already have
+1. Check `docs/reference/coverage.md` first. The requirement may already have
    a scenario, and the table says where the gaps are.
 2. Put the file in the folder of the standard and the area it
    tests, and set `depth` and `status`: `triage` writes no CV and
@@ -274,14 +274,14 @@ To write a scenario yourself:
    long sweeps; `tentative` is the status of a scenario on a clause
    with more than one reading.
 3. Copy a neighbouring scenario as the template. Every step cites a
-   clause with the edition listed in `docs/scenario-format.md`,
+   clause with the edition listed in `docs/reference/scenario-format.md`,
    "Steps". `notes` is required.
 4. Add the scenario to its area's table above and to its row in
-   `docs/coverage.md`, and raise the count in that table's heading;
+   `docs/reference/coverage.md`, and raise the count in that table's heading;
    a test checks that the counts match the files.
-5. Run `make generated` to regenerate `docs/clause-index.md` and
-   `docs/catalogue.md`, then `make check` for the validator, the
+5. Run `make generated` to regenerate `docs/reference/clause-index.md` and
+   `docs/reference/catalogue.md`, then `make check` for the validator, the
    tests and the linters.
 
-A driver for another command station follows `docs/controllers.md`,
+A driver for another command station follows `docs/reference/controllers.md`,
 "Adding a driver".
