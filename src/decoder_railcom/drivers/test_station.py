@@ -359,8 +359,13 @@ class TestStation:
                 raise self._fail(f"reply {reply!r} is not to SEND {sid}")
             if reply.startswith("OK"):
                 return
-            if not reply.endswith(" BUSY") or clock.monotonic() >= end:
+            if not reply.endswith(" BUSY"):
                 raise self._fail(f"station refused {line!r}: {reply}")
+            if clock.monotonic() >= end:
+                raise self._fail(
+                    f"the station's queue stayed full for {BUSY_S:.0f} s: "
+                    f"{line!r} was answered BUSY each time"
+                )
             with self.cond:
                 seen = self.last
 

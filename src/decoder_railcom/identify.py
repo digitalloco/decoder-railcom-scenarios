@@ -127,7 +127,9 @@ def identify(
     results = run_scenario(ctl, sc, params, {}, retry, report, power_up_s)
     first = results[0]
     if first.verdict == ERROR:
-        raise IdentifyError(f"identification failed: {first.detail}")
+        raise IdentifyError(
+            f"station fault before the decoder was identified: {first.detail}"
+        )
     captured: dict[str, str] = {}
     for res in results:
         captured.update(res.captured)

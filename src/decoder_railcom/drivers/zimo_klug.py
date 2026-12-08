@@ -45,6 +45,8 @@ TRACK_UP_S = 2.2
 # DCC_MAX_PACKET_SIZE in ZIMO's DCC library, XOR byte included.
 MAX_PACKET = 18
 IDLE = bytes([0xFF, 0x00])
+# What each KLUG command does, for an error message.
+DOES = {"RESET": " (track off)", "DCC_EIN": " (track on)", "PING": " (its build)"}
 
 
 class Transport(Protocol):
@@ -212,11 +214,18 @@ class ZimoKlug:
             if line.startswith(("sendbidi", "senddcc")):
                 continue  # traffic from before; not the answer
             return line
-        raise ControllerError(f"KLUG gave no answer to {command}")
+        what = DOES.get(command, "")
+        raise ControllerError(
+            f"the KLUG gave no answer to {command}{what} within {wait} s"
+        )
 
     def _track_on(self) -> None:
-        if self._ask("DCC_EIN") != "OK":
-            raise ControllerError("KLUG refused DCC_EIN")
+        reply = self._ask("DCC_EIN")
+        if reply != "OK":
+            raise ControllerError(
+                f"cannot switch the track on: the KLUG answered {reply!r} "
+                "to DCC_EIN, not OK"
+            )
         time.sleep(TRACK_UP_S)
         self._last_send = time.monotonic()
 
@@ -294,8 +303,13 @@ class ZimoKlug:
 
     def power_cut(self, seconds: float) -> None:
         with self.lock:
-            if self._ask("RESET") != "OK":
-                raise ControllerError("KLUG refused RESET")
+            reply = self._ask("RESET")
+            if reply != "OK":
+                raise ControllerError(
+                    f"power cut failed: the KLUG answered {reply!r} to RESET, "
+                    "not OK; steps that need a power cut cannot run on this "
+                    "station"
+                )
             time.sleep(seconds)
             self._track_on()
 

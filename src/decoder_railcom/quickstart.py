@@ -591,7 +591,8 @@ def main(argv: list[str] | None = None) -> int:
             report.line(text)
         if isinstance(ctl, ZimoKlug) and ctl.late_lines:
             report.line(
-                f"KLUG: {ctl.late_lines} late lines skipped (docs/reference/controllers.md)"
+                f"KLUG: {ctl.late_lines} reply lines came too late, each for an "
+                "earlier packet, and were skipped (docs/reference/controllers.md)"
             )
         report.line(f"\nlog and results: {run_dir}")
         report.line("what the verdicts mean: docs/verdicts.md")

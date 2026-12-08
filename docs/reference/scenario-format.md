@@ -416,7 +416,7 @@ one verdict.
 | `DEVIATION` | The same for an advisory step |
 | `ABSENT` | The same for an optional step: the decoder does not offer the feature |
 | `NO_REPLY` | Bytes were expected and every cutout was silent, or no cutout was seen at all |
-| `ERROR` | The controller refused the packet, or the packet never appeared in the cutout stream; the scenario stops |
+| `ERROR` | The controller refused the packet, or the station reported no cutout for it; the scenario stops |
 | `NOT_RUN` | An earlier step this one depends on failed, or the decoder profile lacks a value or fact the scenario needs |
 
 A silence check is written with both patterns empty and `match: all`,

@@ -83,7 +83,9 @@ def test_identify_notes_a_cv1_mismatch_and_needs_cv8() -> None:
         identify.identify(silent, 3)
     # The station refuses the CV8 read: the step is an ERROR, reported as such.
     refusing = FakeController({}, BACKGROUND, refuse={bytes.fromhex("03E40700")})
-    with pytest.raises(identify.IdentifyError, match="identification failed"):
+    with pytest.raises(
+        identify.IdentifyError, match="station fault before the decoder"
+    ):
         identify.identify(refusing, 3)
 
 

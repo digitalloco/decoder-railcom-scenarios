@@ -16,7 +16,7 @@ text of the standard.
 | ------- | ------- | --------------------------- |
 | `PASS` | The reply matched what the cited clause requires | No |
 | `FAIL` | A mandatory step: the reply did not match a clause that leaves no choice | Yes, as a point to check (see above) |
-| `ERROR` | The station refused the packet, or the packet never appeared in the cutout stream: a bench problem, not the decoder | No, but the run exits with status 1 until the bench is fixed |
+| `ERROR` | The station refused the packet, or reported no cutout for it: a bench problem, not the decoder | No, but the run exits with status 1 until the bench is fixed |
 | `DEVIATION` | An advisory step: the reply differs from the clause's "should" (soll) | No; recorded for the maker to read |
 | `ABSENT` | An optional step: the decoder does not offer the feature (kann) | No |
 | `NO_REPLY` | Bytes were expected and every cutout in the window was silent, on a step of any level | No |

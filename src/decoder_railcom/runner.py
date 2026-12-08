@@ -624,7 +624,7 @@ def retry_send(
             seen = Sent(sent, clock_of(ctl).monotonic(), run_address)
             again = watch(stream, res.step, values, addr, decoder, seen)
         else:
-            why = f"{hex_text(sent)} never appeared in the cutout stream"
+            why = f"the station reported no cutout for packet {hex_text(sent)}"
             again = StepResult(res.step, ERROR, detail=why)
         again.sent = sent
         res.retries.append(again)
@@ -720,7 +720,7 @@ def run_scenario(
                     add(StepResult(step, ERROR, sent=sent, detail=str(e)))
                     continue
                 if not stream.find_sent(sent):
-                    why = f"{hex_text(sent)} never appeared in the cutout stream"
+                    why = f"the station reported no cutout for packet {hex_text(sent)}"
                     blocked = blocked or why
                     add(StepResult(step, ERROR, sent=sent, detail=why))
                     continue

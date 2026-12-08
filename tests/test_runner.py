@@ -408,7 +408,7 @@ def test_run_packet_never_sent() -> None:
     other = [cut(bytes.fromhex("053F95"), "A3AC", "59A5D2")]  # loco 5 only
     ctl = FakeController({SPEED: []}, other)  # the send leaves no cutout
     results = run_scenario(ctl, sc, PARAMS, FACTS)
-    assert results[0].verdict == ERROR and "never appeared" in results[0].detail
+    assert results[0].verdict == ERROR and "reported no cutout" in results[0].detail
 
 
 # -- configuration, new parameters, bundled patterns, invariants --
