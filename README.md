@@ -36,14 +36,16 @@ decoder developer is worth more than another scenario:
    `optional`, taken from the wording of the clause (muss, soll,
    kann). Only a mismatch on a mandatory step is a `FAIL`. A level
    may be wrong: a clause may be stricter or looser in practice than
-   its wording suggests. `docs/reference/catalogue.md` shows the level and the
-   clause of every step.
-2. **The unclear clauses.** `docs/reference/coverage.md`, "Points where the
-   standard is unclear", lists the clauses that can be read more than
-   one way, each with a U id and the readings found. A reading may be
-   missing, and a point may not be unclear at all to someone who
-   knows the intent.
-3. **What a run reports.** `docs/verdicts.md` defines the seven
+   its wording suggests.
+   [`docs/reference/catalogue.md`](docs/reference/catalogue.md)
+   shows the level and the clause of every step.
+2. **The unclear clauses.**
+   [`docs/reference/coverage.md`](docs/reference/coverage.md),
+   "Points where the standard is unclear", lists the clauses that
+   can be read more than one way, each with a U id and the readings
+   found. A reading may be missing, and a point may not be unclear at
+   all to someone who knows the intent.
+3. **What a run reports.** [`docs/verdicts.md`](docs/verdicts.md) defines the seven
    verdicts on one page. The names, the meanings and the question of
    what counts against a decoder are all open: for example, whether
    silence should be its own verdict (`NO_REPLY`), and what a run
@@ -99,7 +101,8 @@ the group that owns `/dev/ttyACM0` (`dialout` on Debian and Ubuntu):
 ### With a test station
 
 A test station that speaks Part 1 of the open test-station protocol
-(`docs/test-station-protocol.md`) over TCP is named by its address:
+([`docs/test-station-protocol.md`](docs/test-station-protocol.md))
+over TCP is named by its address:
 
 ```bash
 .venv/bin/python run_scenarios.py --station 192.168.1.50
@@ -111,7 +114,7 @@ on the track besides the background packet the script sets. The run
 folder also holds `wire.log`, every line to and from the station; a
 station builder who sends that folder sends everything needed to
 read the run line by line and to play it back
-(`docs/running.md`).
+([`docs/running.md`](docs/running.md)).
 
 ### What a run does
 
@@ -120,10 +123,10 @@ and prints one line per scenario. A default run takes about six
 minutes on a KLUG and less on a faster station. **The motor of a
 loco decoder runs at speed 20 for the whole run.** The run writes
 CV105, CV31, CV32 and CV28, and writes each original value back
-(`docs/scenarios.md`, "Scenarios that write CVs"). At the end the
-script prints every mandatory failure with the clause it cites, the
-packet sent, the reply expected and the reply seen. Each run writes a
-folder:
+([`docs/scenarios.md`](docs/scenarios.md), "Scenarios that write
+CVs"). At the end the script prints every mandatory failure with
+the clause it cites, the packet sent, the reply expected and the
+reply seen. Each run writes a folder:
 
 ```text
 runs/20261106-000702-maker145-decoder/log.txt       every step and cutout
@@ -133,38 +136,38 @@ runs/20261106-000702-maker145-decoder/wire.log      every line to and from a sta
 runs/latest.txt                                     the newest run folder
 ```
 
-`docs/verdicts.md` says what each verdict means; `ABSENT` and
-`NOT_RUN` are not failures. The scenarios have run on macOS, on
-Windows 11 and on Ubuntu 26.04, the last two on ARM.
-`docs/running.md` has the options, the serial port of the KLUG on
-each system, other command stations and the `decoder-railcom`
-command.
+[`docs/verdicts.md`](docs/verdicts.md) says what each verdict
+means; `ABSENT` and `NOT_RUN` are not failures. The scenarios have
+run on macOS, on Windows 11 and on Ubuntu 26.04, the last two on ARM.
+[`docs/running.md`](docs/running.md) has the options, the serial
+port of the KLUG on each system, other command stations and the
+`decoder-railcom` command.
 
 ## What is here
 
 | Path | What it is |
 | ---- | ---------- |
-| `run_scenarios.py` | The quick start |
-| `scenarios/` | Seventy-nine scenarios, one JSON file each, in one folder per standard and area |
-| `docs/scenarios.md` | The scenarios by area, one line each |
-| `docs/verdicts.md` | What each verdict means |
-| `docs/running.md` | Runs beyond the quick start |
-| `docs/test-station-protocol.md` | A simple open protocol for DCC test stations, draft |
-| `docs/reference/` | Reference for scenario authors and reviewers (below) |
-| `src/decoder_railcom/`, `tests/` | The runner, and offline tests that need no bench |
+| [`run_scenarios.py`](run_scenarios.py) | The quick start |
+| [`scenarios/`](scenarios/) | Seventy-nine scenarios, one JSON file each, in one folder per standard and area |
+| [`docs/scenarios.md`](docs/scenarios.md) | The scenarios by area, one line each |
+| [`docs/verdicts.md`](docs/verdicts.md) | What each verdict means |
+| [`docs/running.md`](docs/running.md) | Runs beyond the quick start |
+| [`docs/test-station-protocol.md`](docs/test-station-protocol.md) | A simple open protocol for DCC test stations, draft |
+| [`docs/reference/`](docs/reference/) | Reference for scenario authors and reviewers (below) |
+| [`src/decoder_railcom/`](src/decoder_railcom/), [`tests/`](tests/) | The runner, and offline tests that need no bench |
 
 The four documents in `docs/` are enough to run the scenarios and read
 the results. `docs/reference/` holds the detail behind them:
 
 | Path | What it is |
 | ---- | ---------- |
-| `reading-a-scenario.md` | The words used, one step followed to the bytes, the notation |
-| `catalogue.md` | Every scenario step by step: packet, expected reply, level, clauses; generated |
-| `coverage.md` | The requirements of the standards, the scenario for each, and the unclear points |
-| `scenario-format.md` | The file format in full |
-| `clause-index.md` | Every clause cited, with the scenarios that cite it; generated |
-| `output-formats.md` | The files a run writes |
-| `controllers.md` | The controller interface; adding a driver |
+| [`reading-a-scenario.md`](docs/reference/reading-a-scenario.md) | The words used, one step followed to the bytes, the notation |
+| [`catalogue.md`](docs/reference/catalogue.md) | Every scenario step by step: packet, expected reply, level, clauses; generated |
+| [`coverage.md`](docs/reference/coverage.md) | The requirements of the standards, the scenario for each, and the unclear points |
+| [`scenario-format.md`](docs/reference/scenario-format.md) | The file format in full |
+| [`clause-index.md`](docs/reference/clause-index.md) | Every clause cited, with the scenarios that cite it; generated |
+| [`output-formats.md`](docs/reference/output-formats.md) | The files a run writes |
+| [`controllers.md`](docs/reference/controllers.md) | The controller interface; adding a driver |
 
 Results from a run name a real decoder and its firmware. They are
 not kept in this repository: `runs/` is git-ignored. `make pdf`
