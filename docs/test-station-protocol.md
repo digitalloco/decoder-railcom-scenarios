@@ -133,7 +133,7 @@ characters before the line end. Fields are separated by single spaces.
 Command words and keys are upper case.
 
 Byte strings are written in upper-case hex, two digits a byte, with no
-spaces between bytes: `033F80` is the three bytes 03, 3F and 80. An
+spaces between bytes: `033F80BC` is the four bytes 03, 3F, 80 and BC. An
 empty byte string is written `-`.
 
 Numbers are decimal unless the field is a byte string.
