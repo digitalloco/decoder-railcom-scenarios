@@ -185,7 +185,7 @@ file order. The `name` is for a reader; it may repeat in a file.
 
 `send` is the DCC packet to put on the rails, as `{"packet": "03 E4
 07 00", "repeat": 1}`: the address and data bytes in hex, without the
-XOR check byte, which every command station adds itself, and how
+XOR check byte, which the driver or the station adds, and how
 many times to send it back to back (default 1, at most 15). A hex
 digit written before a `$` name, as in `D$MH`, makes one byte from
 that digit and the name's nibble. Nothing in a scenario

@@ -161,9 +161,9 @@ packet, which the driver sets.
 
 | Interface | Protocol |
 | --------- | -------- |
-| open | `HELLO 1`, sent once more if not answered in 1.5 s; `IDLE` with the `drive` speed packet, or `IDLE -` |
+| open | `HELLO 1`, sent once more if not answered in 1.5 s; `IDLE` with the `drive` speed packet and its XOR byte, or `IDLE -` |
 | `describe` | The `HELLO` reply: `name`, `fw`, `caps` |
-| `send` | `SEND <id> <n> <hex>`; the reply must carry the id; `ERR` is a refusal; after `ERR ... BUSY` the same command again after the next record, for up to 3 s |
+| `send` | `SEND <id> <n> <hex>`, the driver adding the XOR byte to the packet; the reply must carry the id; `ERR` is a refusal; after `ERR ... BUSY` the same command again after the next record, for up to 3 s |
 | `mark` | One past the last `C` record received |
 | `cutouts` | The `C` records received from the cursor on; the XOR byte is checked and stripped |
 | `power_cut` | `PWR <ms>`; the reply comes when the power is back |

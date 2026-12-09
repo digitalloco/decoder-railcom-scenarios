@@ -132,7 +132,7 @@ lines can be read beside the steps.
 
 ```text
           12 # step pom-read pom-read-01
-        1530 > SEND 4 1 03E40000
+        1530 > SEND 4 1 03E40000E7
         1712 < OK SEND 4
         6230 < C 4711 4 03E40000E7 - - .
        11104 < C 4712 - 033F95A9 99A5 ACA5 .
@@ -161,7 +161,10 @@ the driver now does something else. A log written before the
 `settings` note was added needs the run's decoder settings and
 `--seed` given, and is played back on its lines alone, which can part
 from the recording where the runner's own computing time decided
-something.
+something. A log recorded before draft 0.9 of the test-station
+protocol does not replay with this driver, because its `SEND` and
+`IDLE` lines lack the XOR byte. Such a log replays with the commit
+that recorded it, or with the git tag `test-station-protocol-0.8`.
 
 A `test-station` wire log holds about two lines for every cutout,
 the record and its share of the notes: a default quick start on the

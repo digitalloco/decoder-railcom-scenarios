@@ -49,9 +49,9 @@ under test:
 instruction (`1110-01VV`). `07 00` is CV8 (the CV number less one).
 The expected reply is a channel 2 that holds one ID 0 datagram with
 any value, with any other datagrams around it, in one of the next ten
-cutouts. Packets carry no XOR check byte here; the command station
-adds that byte itself, so a logic-analyser capture shows one more
-byte than the scenario.
+cutouts. Packets carry no XOR check byte here; the driver or the
+command station adds that byte, so a logic-analyser capture shows one
+more byte than the scenario.
 
 A decoder at address 3 answered this step on 2026-10-29. The run
 wrote two cutouts to `vectors.jsonl`, one line each (some fields left
@@ -88,7 +88,7 @@ No vectors file from a real decoder is published here yet.
 
 | Token | Meaning |
 | ----- | ------- |
-| `send.packet` | The DCC bytes to put on the rails, address first, in hex, without the XOR check byte; the station adds that byte |
+| `send.packet` | The DCC bytes to put on the rails, address first, in hex, without the XOR check byte; the driver or the station adds that byte |
 | `send.repeat` | How many back-to-back copies of the packet to send |
 | `expect.ch1`, `expect.ch2` | The pattern each channel of the cutout must match; a channel left out is not checked |
 | `$A`, `$E`, `$BRD`, ... | A value from the decoder profile or the run, filled in before the send; `$A` is one byte for a short address, two for a long one (`docs/reference/scenario-format.md`, "The $ parameters") |

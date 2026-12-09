@@ -63,7 +63,7 @@ def test_hello_and_background() -> None:
     ts, link, _ = station(fake, drive=(3, 20))
     assert ts.describe()["name"] == "Fake"
     assert ts.describe()["caps"] == "ID"
-    assert fake.received[:2] == ["HELLO 1", "IDLE 033F94"]
+    assert fake.received[:2] == ["HELLO 1", "IDLE 033F94A8"]
     assert speed_packet(300, 20) == bytes([0xC1, 0x2C, 0x3F, 0x94])
     ts.close()
     assert fake.received[-1] == "IDLE -"
@@ -76,7 +76,7 @@ def test_send_and_cutouts() -> None:
     ts, _, _ = station(fake)
     since = ts.mark()
     ts.send(POM, 2)
-    assert fake.received[-1] == "SEND 1 2 03E40000"
+    assert fake.received[-1] == "SEND 1 2 03E40000E7"
     got = [c for c in collect(ts, since, 8) if c.packet == POM]
     # Two copies, each with the scripted reply, XOR byte removed.
     assert got == [reply, reply]
@@ -112,13 +112,24 @@ def test_refusal_and_busy() -> None:
     ts, _, log = station(fake)
     ts.send(POM, 1)  # BUSY once, then sent again with the same id
     sends = [ln for ln in fake.received if ln.startswith("SEND")]
-    assert sends == ["SEND 1 1 03E40000", "SEND 1 1 03E40000"]
+    assert sends == ["SEND 1 1 03E40000E7", "SEND 1 1 03E40000E7"]
     with pytest.raises(ControllerError, match="TOOLONG"):
-        ts.send(bytes(16), 1)
+        ts.send(bytes(16), 1)  # 17 bytes on the wire with the XOR byte
     with pytest.raises(ControllerError, match="1 to 255"):
         ts.send(POM, 0)
     assert "error: station refused" in log.getvalue()
     ts.close()
+
+
+def test_fake_station_refuses_a_wrong_xor_byte() -> None:
+    """A station that cannot send a wrong XOR byte answers BADXOR and
+    sends nothing: no C record for the SEND, and the IDLE packet kept."""
+    fake = FakeStation()
+    assert fake.handle("SEND 1 1 03E40000E8") == [b"ERR SEND 1 BADXOR"]
+    assert fake.handle("IDLE 033F94A9") == [b"ERR IDLE BADXOR"]
+    assert fake.idle.packet == b"\xff\x00"
+    assert fake.handle("IDLE FF00FF") == [b"OK IDLE"]
+    assert fake.handle("SEND 2 1 03E40000E7")[0] == b"OK SEND 2"
 
 
 def test_power_cut() -> None:
@@ -166,7 +177,7 @@ def test_tcp_link() -> None:
     ts.send(POM, 1)
     assert any(c.packet == POM for c in collect(ts, since, 6))
     ts.close()
-    assert "> SEND 1 1 03E40000" in log.getvalue()
+    assert "> SEND 1 1 03E40000E7" in log.getvalue()
 
 
 @pytest.fixture
@@ -209,7 +220,7 @@ def test_replay_reports_where_the_driver_differs(tmp_path: Path) -> None:
         ts.send(POM, 1)
         ts.close()
     replayed = TestStation(ReplayLink(str(path)), None)
-    with pytest.raises(ControllerError, match="recording has 'SEND 1 1 03E40000'"):
+    with pytest.raises(ControllerError, match="recording has 'SEND 1 1 03E40000E7'"):
         replayed.send(bytes.fromhex("03E40100"), 1)
 
 
@@ -249,7 +260,7 @@ class IdentityStation(FakeStation):
     def handle(self, line: str) -> list[bytes]:
         f = line.split()
         if f and f[0] == "SEND":
-            packet = bytes.fromhex(f[3])
+            packet = bytes.fromhex(f[3])[:-1]  # without the XOR byte
             if packet[0] == 3 and len(packet) == 4 and packet[1] & 0xFC == 0xE4:
                 cv = ((packet[1] & 3) << 8 | packet[2]) + 1
                 value = self.CVS.get(cv)
@@ -355,7 +366,7 @@ def test_a_late_hello_answer_is_dropped() -> None:
     reply to the next command."""
     fake = FakeStation()
     link = FakeLink(fake)
-    link.push(b"OK HELLO 1 name=Fake fw=0.1 caps= maxlen=15 queue=4")
+    link.push(b"OK HELLO 1 name=Fake fw=0.1 caps= maxlen=16 queue=4")
     ts = TestStation(link, (3, 20))  # its IDLE must still succeed
-    assert fake.received[:2] == ["HELLO 1", "IDLE 033F94"]
+    assert fake.received[:2] == ["HELLO 1", "IDLE 033F94A8"]
     ts.close()

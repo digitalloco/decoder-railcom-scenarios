@@ -1,6 +1,6 @@
 # A Simple Open Protocol for DCC Test Stations
 
-Draft 0.8, 2026-12-08. For discussion; every part of it is open to
+Draft 0.9, 2026-12-09. For discussion; every part of it is open to
 change. Working name: DCC Test Station Protocol (DTSP), also open.
 Comments from station builders are welcome as issues on this
 repository.
@@ -44,9 +44,9 @@ program sends the commands below, and the station answers each with
 | Test program to station | Meaning |
 | ----------------------- | ------- |
 | `HELLO 1` | Agree the version; the answer says what the station can do |
-| `SEND <id> <count> <bytes>` | Send a packet `count` times, back to back |
+| `SEND <id> <count> <bytes>` | Send packet and XOR byte `count` times, back to back |
 | `PWR <ms>` | Track power off for a time, then on |
-| `IDLE <bytes>` | The packet sent when nothing is queued; default FF 00 |
+| `IDLE <bytes>` | Packet and XOR byte sent when nothing is queued; default FF 00 FF |
 
 The station sends one line of its own for every cutout, `C <seq> <id>
 <packet> <ch1> <ch2> <flags>`: the packet before the cutout and the
@@ -161,7 +161,7 @@ is version 1. The station answers with the version it will use, and
 key=value pairs describing itself:
 
 ```text
-OK HELLO 1 name=PicoTest fw=0.3 caps= maxlen=15 queue=8
+OK HELLO 1 name=PicoTest fw=0.3 caps= maxlen=16 queue=8
 ```
 
 | Key | Meaning |
@@ -169,12 +169,13 @@ OK HELLO 1 name=PicoTest fw=0.3 caps= maxlen=15 queue=8
 | `name` | Station name, no spaces |
 | `fw` | Firmware version, no spaces |
 | `caps` | Comma-separated optional capabilities (Part 2); empty for none |
-| `maxlen` | Longest packet accepted, in bytes without the XOR byte |
+| `maxlen` | Longest packet accepted, in bytes with the XOR byte |
 | `queue` | How many `SEND` commands the station can hold |
 
-`maxlen` must be at least 12, the length of the longest packet in the
-current scenarios (a DCC-A block read); 15 is recommended, since the
-scenario format allows it. `queue` may be 1. `HELLO` also empties the
+`maxlen` must be at least 13: the longest packet in the current
+scenarios (a DCC-A block read) has 12 bytes, plus the XOR byte. The
+recommended value is 16, since the scenario format allows 15 bytes
+before the XOR byte. `queue` may be 1. `HELLO` also empties the
 send queue and restores the default background packet. It does not
 reset the cutout sequence number, which simply keeps counting. A
 station may add other keys; a host ignores keys it does not know.
@@ -192,7 +193,15 @@ SEND <id> <count> <bytes>
 
 `id` is a number chosen by the host, from 1 to 65535, which comes back
 in the reply. `count` is the number of copies, 1 to 255. `bytes` is
-the packet without its XOR byte; the station adds the XOR byte.
+the whole packet as it goes on the track, XOR byte last. The station
+sends the bytes as given and adds nothing. A test can therefore send a
+wrong XOR byte, or bytes after the XOR byte, on a station able to
+send them.
+
+A station that cannot send a wrong XOR byte checks the bytes: if the
+XOR of all of them is not 0, the station answers
+`ERR SEND <id> BADXOR` and puts nothing on the track, none of the
+copies.
 
 The station queues the command and replies at once. `OK SEND` means
 only that the command is queued, not that the packet is on the track;
@@ -243,10 +252,13 @@ IDLE <bytes>
 IDLE -
 ```
 
-`IDLE` sets the background packet: the packet, without its XOR byte,
-that the station sends whenever its queue is empty. The default, after
-`HELLO` and at power-up, is the DCC idle packet FF 00, and `IDLE -`
-restores it. The reply is `OK IDLE`.
+`IDLE` sets the background packet: the packet that the station sends
+whenever its queue is empty. `bytes` follows the rule of `SEND`: the
+whole packet, XOR byte last, sent as given. A station that cannot send
+a wrong XOR byte answers `ERR IDLE BADXOR` and keeps the background
+packet it had. The default, after `HELLO` and at power-up, is the DCC
+idle packet FF 00 (XOR byte FF), and `IDLE -` restores it. The reply
+is `OK IDLE`.
 
 A test program uses `IDLE` to keep a loco addressed between test
 packets, for example with its speed packet. A decoder sends some
@@ -311,6 +323,7 @@ ERR <command> [<id>] <code>
 | `SYNTAX` | The line could not be parsed |
 | `UNKNOWN` | No such command |
 | `TOOLONG` | The packet is longer than `maxlen` |
+| `BADXOR` | The XOR of the bytes is not 0; nothing was sent |
 | `BUSY` | The queue is full; try again after the next cutout record |
 
 ### Time limits
@@ -340,10 +353,10 @@ sequence numbers continue from before the `HELLO`.
 
 ```text
 > HELLO 1
-< OK HELLO 1 name=PicoTest fw=0.3 caps= maxlen=15 queue=8
+< OK HELLO 1 name=PicoTest fw=0.3 caps= maxlen=16 queue=8
 < C 812 - FF00FF - - .
 < C 813 - FF00FF - - .
-> SEND 1 2 03E40000
+> SEND 1 2 03E40000E7
 < OK SEND 1
 < C 814 - 03E40000E7 - - .
 < C 815 - 03E40000E7 A3AC ACA5 .
@@ -370,10 +383,12 @@ level and grow.
 | ----- | -------------------------------- | ------ |
 | 1. Minimum | Run every current scenario (Part 1) | Built and run |
 | 2. Timing | Check when each reply was sent | Likely |
-| 3. Extended | Bad packets, edge-of-standard timing | Not drafted |
+| 3. Extended | Bit-level faults, edge-of-standard timing | Not drafted |
 
 Level 2 is the timing keys and the `X` report below; level 3 is
-bit-level commands, voltage and the like.
+bit-level commands, timing faults, voltage and the like. Byte-level
+faults, such as a wrong XOR byte, need no level 3: a station that
+sends the bytes of `SEND` as given can send them at level 1.
 
 Level 2 adds measurements that test stations already make; the meaning
 is likely to stay, though names and units may change. Level 3 is a

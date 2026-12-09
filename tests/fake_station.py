@@ -34,7 +34,11 @@ class FakeStation:
     """`script` has the same form as FakeController's: for a packet,
     the cutouts each copy of it produces, the first being its own.
     `background` cycles when nothing is queued; without one, the
-    station sends its IDLE packet with nothing heard."""
+    station sends its IDLE packet with nothing heard.
+
+    SEND and IDLE carry the XOR byte. The fake is a station that cannot
+    send a wrong XOR byte: it answers BADXOR and sends nothing. The
+    script, `refuse` and the IDLE packet hold packets without it."""
 
     def __init__(
         self,
@@ -80,18 +84,27 @@ class FakeStation:
         word = f[0]
         if word == "HELLO":
             return [
-                f"OK HELLO 1 name=Fake fw=0.1 caps={self.caps} maxlen=15 queue=4".encode()
+                f"OK HELLO 1 name=Fake fw=0.1 caps={self.caps} maxlen=16 queue=4".encode()
             ]
         if word == "IDLE":
-            packet = b"\xff\x00" if f[1] == "-" else bytes.fromhex(f[1])
+            if f[1] == "-":
+                packet = b"\xff\x00"
+            else:
+                full = bytes.fromhex(f[1])
+                if xor(full) != 0:
+                    return [b"ERR IDLE BADXOR"]
+                packet = full[:-1]
             self.idle = Cutout(packet, b"", b"", False)
             return [b"OK IDLE"]
         if word == "PWR":
             return [b"OK PWR"]
         if word == "SEND":
-            sid, count, packet = f[1], int(f[2]), bytes.fromhex(f[3])
-            if len(packet) > 15:
+            sid, count, full = f[1], int(f[2]), bytes.fromhex(f[3])
+            if len(full) > 16:
                 return [f"ERR SEND {sid} TOOLONG".encode()]
+            if xor(full) != 0:
+                return [f"ERR SEND {sid} BADXOR".encode()]
+            packet = full[:-1]
             if packet in self.refuse:
                 return [f"ERR SEND {sid} REFUSED".encode()]
             if self.busy:

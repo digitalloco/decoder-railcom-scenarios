@@ -7,6 +7,10 @@ included, carrying the packet before the cutout and the raw channel
 bytes. This driver uses push only; poll is optional in the protocol
 and not needed here.
 
+The station sends the bytes of SEND and IDLE as given, so this driver
+appends the XOR byte to both lines. The runner and the scenarios hand
+over packets without the XOR byte, as for every other driver.
+
 The driver connects over TCP, the one transport it has been run on.
 `host` is a TCP host name or address with `port`, or
 `replay:<wire.log>` to play a recorded run back (drivers/replay.py).
@@ -127,6 +131,20 @@ def _hex_field(text: str) -> bytes:
     return b"" if text == "-" else bytes.fromhex(text)
 
 
+def _xor(data: bytes) -> int:
+    """The XOR of all the bytes: the DCC error detection byte."""
+    x = 0
+    for b in data:
+        x ^= b
+    return x
+
+
+def _with_xor(packet: bytes) -> str:
+    """A packet without its XOR byte as hex for a SEND or IDLE line,
+    the XOR byte appended: the station adds nothing."""
+    return (packet + bytes([_xor(packet)])).hex().upper()
+
+
 def parse_record(line: str) -> tuple[int, Cutout]:
     """A `C` line as (seq, cutout), the XOR byte checked and removed.
     Raises ValueError with the reason for a line that does not parse."""
@@ -141,9 +159,7 @@ def parse_record(line: str) -> tuple[int, Cutout]:
     packet = _hex_field(f[3])
     if len(packet) < 2:
         raise ValueError("packet shorter than an address and its XOR byte")
-    xor = 0
-    for b in packet[:-1]:
-        xor ^= b
+    xor = _xor(packet[:-1])
     if xor != packet[-1]:
         raise ValueError(f"XOR byte {packet[-1]:02X}, expected {xor:02X}")
     ch1, ch2 = _hex_field(f[4]), _hex_field(f[5])
@@ -153,7 +169,8 @@ def parse_record(line: str) -> tuple[int, Cutout]:
 
 
 def speed_packet(addr: int, speed: int) -> bytes:
-    """128-step forward speed to a short or long address, no XOR."""
+    """128-step forward speed to a short or long address, without the
+    XOR byte; the IDLE line appends it."""
     long = bytes([0xC0 | (addr >> 8), addr & 0xFF])
     head = bytes([addr]) if addr <= 127 else long
     return head + bytes([0x3F, 0x80 | speed])
@@ -329,7 +346,7 @@ class TestStation:
             self._command("IDLE -")
         else:
             packet = speed_packet(*self.drive)
-            self._command(f"IDLE {packet.hex().upper()}")
+            self._command(f"IDLE {_with_xor(packet)}")
 
     # -- the Controller interface --
 
@@ -348,7 +365,8 @@ class TestStation:
             raise self._fail(f"repeat {repeat} is outside 1 to 255")
         sid = self.next_id
         self.next_id = sid % ID_MAX + 1
-        line = f"SEND {sid} {repeat} {packet.hex().upper()}"
+        # `packet` comes without its XOR byte, as for every driver.
+        line = f"SEND {sid} {repeat} {_with_xor(packet)}"
         clock = clock_of(self)
         end = clock.monotonic() + BUSY_S
         while True:
