@@ -1,12 +1,12 @@
 {
   "$schema": "../../../schema/scenario.schema.json",
   "name": "capability-page-pom",
-  "description": "The capability page CV31 = 0, CV32 = 254 read through the window by POM: bytes 0, 16, 17 and 33 with their reserved bits clear, and a write to it refused. CV31 and CV32 are read first and always written back.",
+  "description": "The capability page CV31 = 0, CV32 = 254 read through the window by POM: bytes 0, 16, 17 and 33 with their reserved bits clear, and a write to it refused. CV31 and CV32 are read first and written back unless they still hold their original values.",
   "feature": "pom",
   "depth": "light",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "CV31 and CV32 are read twice first and always written back with two POM writes each, even after a failed step; if either cannot be read, nothing is written. The write to the page is of 0xFF to byte 0, which RCN-225 says can only be read; a decoder that took it would have its capability byte wrong, which the vector shows, and the page is defined read-only so nothing is written back. The page is optional, so its reads are optional.",
+  "notes": "CV31 and CV32 are read twice first and written back with two POM writes each, even after a failed step, unless the second of two reads just before the write shows the original value still there; if either cannot be read, nothing is written. The write to the page is of 0xFF to byte 0, which RCN-225 says can only be read; a decoder that took it would have its capability byte wrong, which the vector shows, and the page is defined read-only so nothing is written back. The page is optional, so its reads are optional.",
   "steps": [
     {
       "id": "capability-page-pom-01",
@@ -112,9 +112,15 @@
           "document": "RCN-217 2025-11-24",
           "clause": "5.1.2",
           "item": "a POM write is answered with the value after the write, and only with the new value"
+        },
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "a decoder that needs only one block of 256 bytes has CV31 and CV32 set to fixed values and read-only"
         }
       ],
-      "level": "mandatory"
+      "level": "optional",
+      "note": "Optional: RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix CV31 and CV32 and make them read-only, and such a decoder refuses this write. The read-back steps after the pointer writes decide whether the page the decoder holds is the page this scenario needs."
     },
     {
       "id": "capability-page-pom-06",
@@ -132,9 +138,58 @@
           "document": "RCN-217 2025-11-24",
           "clause": "5.1.2",
           "item": "a POM write is answered with the value after the write, and only with the new value"
+        },
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "a decoder that needs only one block of 256 bytes has CV31 and CV32 set to fixed values and read-only"
         }
       ],
-      "level": "mandatory"
+      "level": "optional",
+      "note": "Optional: RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix CV31 and CV32 and make them read-only, and such a decoder refuses this write. The read-back steps after the pointer writes decide whether the page the decoder holds is the page this scenario needs."
+    },
+    {
+      "id": "capability-page-pom-15",
+      "name": "read CV31 back: the pointer holds 0",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,00}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold another page; the steps that go through the page are then not run."
+    },
+    {
+      "id": "capability-page-pom-16",
+      "name": "read CV32 back: the pointer holds 254",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,FE}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "note": "Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold another page; the steps that go through the page are then not run.",
+      "needs": "read CV31 back: the pointer holds 0"
     },
     {
       "id": "capability-page-pom-07",
@@ -155,7 +210,8 @@
         }
       ],
       "level": "optional",
-      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26).",
+      "needs": "read CV32 back: the pointer holds 254"
     },
     {
       "id": "capability-page-pom-08",
@@ -176,7 +232,8 @@
         }
       ],
       "level": "optional",
-      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26).",
+      "needs": "read CV32 back: the pointer holds 254"
     },
     {
       "id": "capability-page-pom-09",
@@ -197,7 +254,8 @@
         }
       ],
       "level": "optional",
-      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26)."
+      "note": "The reserved bits are recorded, not judged: RCN-225 2.1 does not say that a reserved bit reads 0 (U-26).",
+      "needs": "read CV32 back: the pointer holds 254"
     },
     {
       "id": "capability-page-pom-10",
@@ -222,7 +280,8 @@
           "item": "byte 33: the mask of values CV96 may take; bit 0 is always 0"
         }
       ],
-      "level": "optional"
+      "level": "optional",
+      "needs": "read CV32 back: the pointer holds 254"
     },
     {
       "id": "capability-page-pom-11",
@@ -248,7 +307,8 @@
         }
       ],
       "level": "advisory",
-      "note": "Advisory because the page itself is optional: a decoder without it answers ACK then NACK or nothing. A decoder with the page that answers 0xFF took a write to a read-only page."
+      "note": "Advisory because the page itself is optional: a decoder without it answers ACK then NACK or nothing. A decoder with the page that answers 0xFF took a write to a read-only page.",
+      "needs": "read CV32 back: the pointer holds 254"
     },
     {
       "id": "capability-page-pom-12",
@@ -268,7 +328,52 @@
           "item": "the page can only be read"
         }
       ],
-      "level": "advisory"
+      "level": "advisory",
+      "needs": "read CV32 back: the pointer holds 254"
+    },
+    {
+      "id": "capability-page-pom-17",
+      "name": "CV31 before the restore: a first read, to take in a late reply",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "Not judged. A POM value may come late, in the window of the next read. This read takes in a late value of an earlier read, so that the read after it can only show this CV."
+    },
+    {
+      "id": "capability-page-pom-19",
+      "name": "CV31 before the restore, read again: still its original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "The read before this one is of the same CV, so the value seen here is this CV's, late or not. When it is the original value the write back is not sent, which is the case on a decoder with a fixed page pointer (RCN-225 2.1). In every other case, another value, ACK then NACK or no reply, the write back is sent."
     },
     {
       "id": "capability-page-pom-13",
@@ -289,7 +394,52 @@
         }
       ],
       "level": "mandatory",
-      "always": true
+      "always": true,
+      "unless": "CV31 before the restore, read again: still its original value"
+    },
+    {
+      "id": "capability-page-pom-18",
+      "name": "CV32 before the restore: a first read, to take in a late reply",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "Not judged. A POM value may come late, in the window of the next read. This read takes in a late value of an earlier read, so that the read after it can only show this CV."
+    },
+    {
+      "id": "capability-page-pom-20",
+      "name": "CV32 before the restore, read again: still its original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "The read before this one is of the same CV, so the value seen here is this CV's, late or not. When it is the original value the write back is not sent, which is the case on a decoder with a fixed page pointer (RCN-225 2.1). In every other case, another value, ACK then NACK or no reply, the write back is sent."
     },
     {
       "id": "capability-page-pom-14",
@@ -310,7 +460,8 @@
         }
       ],
       "level": "mandatory",
-      "always": true
+      "always": true,
+      "unless": "CV32 before the restore, read again: still its original value"
     }
   ]
 }

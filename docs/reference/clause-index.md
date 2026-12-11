@@ -66,7 +66,7 @@ scenario cite the clause. The requirement table with the gaps is
 | 4.3.1 | `cv-auto-stream`, `cvauto-after-off`, `reserved-instructions` (2), `xf3-cv-auto` |
 | 4.3.2 | `pom-railcom-block`, `pom-short-form-single-copy` |
 | 5.1 | `ch1-dynamic-resume` (4), `ch1-id3-info` (2), `cv-identity-read` (2), `dcca-assign-long-address`, `dcca-assign-temporary-cvs` (8), `identify` (6), `pom-bit-verify`, `pom-read`, `pom-read-back-to-back` (10) |
-| 5.1.1 | `capability-page-pom` (4), `dcca-assign-boundaries` (3), `dcca-assign-long-address`, `dcca-assign-reserved-mode` (8), `dcca-changecount` (2), `missing-cv` (4), `paging-window` (6), `pom-bit-verify`, `pom-id0-late` (3), `pom-on-id12`, `pom-railcom-block` (8), `pom-read` (5), `pom-readonly-write` (4), `pom-short-form-single-copy` (4), `pom-write-benign` (5), `pom-write-interrupted` (4), `pom-write-single-copy` (4), `xpom-block`, `xpom-write-benign` (4) |
+| 5.1.1 | `capability-page-pom` (10), `dcca-assign-boundaries` (3), `dcca-assign-long-address`, `dcca-assign-reserved-mode` (8), `dcca-changecount` (2), `missing-cv` (4), `paging-window` (12), `pom-bit-verify`, `pom-id0-late` (3), `pom-on-id12`, `pom-railcom-block` (14), `pom-read` (5), `pom-readonly-write` (10), `pom-short-form-single-copy` (8), `pom-write-benign` (5), `pom-write-interrupted` (4), `pom-write-single-copy` (4), `xpom-block`, `xpom-write-benign` (4) |
 | 5.1.2 | `capability-page-pom` (5), `ch1-dynamic-resume`, `dcca-changecount` (2), `paging-window` (4), `pom-railcom-block` (4), `pom-readonly-write` (6), `pom-short-form-single-copy` (2), `pom-write-benign` (2), `pom-write-interrupted` (2), `pom-write-single-copy` (2), `xpom-write-benign` |
 | 5.1.3 | `ch1-dynamic-resume`, `pom-write-benign` |
 | 5.2 | `ch1-address-alternation` (4), `ch1-dynamic-resume`, `dcca-address-sweep`, `dcca-assign-boundaries` (7), `dcca-assign-long-address` (2), `dcca-assign-reserved` (3), `dcca-assign-temporary-cvs`, `dcca-logon-assign`, `dcca-park-address-zero`, `identify`, `stored-session` |
@@ -120,7 +120,7 @@ scenario cite the clause. The requirement table with the gaps is
 
 | Clause | Scenarios |
 | ------ | ------------------------------------------ |
-| 2.1 | `capability-page` (3), `capability-page-pom` (6), `data-spaces-cv`, `paging-window`, `pom-on-id12`, `silence-other-addresses` |
+| 2.1 | `capability-page` (3), `capability-page-pom` (8), `data-spaces-cv`, `paging-window` (3), `pom-on-id12`, `pom-railcom-block` (2), `pom-readonly-write` (2), `silence-other-addresses` |
 | 2, CV8 | `pom-railcom-block`, `xpom-block` |
 | CV1 | `identify` |
 | CV7 | `identify` |

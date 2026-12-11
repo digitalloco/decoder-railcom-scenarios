@@ -20,7 +20,7 @@ text of the standard.
 | `DEVIATION` | An advisory step: the reply differs from the clause's "should" (soll) | No; recorded for the maker to read |
 | `ABSENT` | An optional step: the decoder does not offer the feature (kann) | No |
 | `NO_REPLY` | Bytes were expected and every cutout in the window was silent, on a step of any level | No |
-| `NOT_RUN` | The step was skipped: an earlier step it builds on did not pass, a value could not be read first, the decoder profile does not state a fact the scenario needs, or the run was interrupted | No |
+| `NOT_RUN` | The step was skipped: an earlier step it builds on did not pass, an earlier check showed it had nothing to do (such as a restore of a CV that still holds its original value), a value could not be read first, the decoder profile does not state a fact the scenario needs, or the run was interrupted | No |
 
 A scenario with `status` tentative records which reading of an
 unclear clause the decoder follows. Its tentative steps are `PASS`,

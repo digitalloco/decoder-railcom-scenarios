@@ -163,6 +163,10 @@ class Step:
     # The name of an earlier step that must have passed for this one
     # to mean anything; otherwise NOT_RUN rather than a trivial PASS.
     needs: str | None = None
+    # The name of an earlier step whose pass makes this one needless:
+    # NOT_RUN when that step passed. For a restore write after a read
+    # that shows the original value is still there.
+    unless: str | None = None
     # Stable key: the scenario name and a number never reused
     # ("pom-read-03"). Last, with a default, because tests build
     # steps positionally.
@@ -297,6 +301,7 @@ def _step(
         power_cut_ms=raw.get("power_cut_ms", 0),
         uncertainty=uncertainty,
         needs=raw.get("needs"),
+        unless=raw.get("unless"),
         id=raw["id"],
     )
 
@@ -332,6 +337,8 @@ def load(path: Path) -> Scenario:
         ids.add(step.id)
         if step.needs is not None and step.needs not in [b.name for b in built]:
             raise ScenarioError(f"{where}: needs {step.needs!r}, not an earlier step")
+        if step.unless is not None and step.unless not in [b.name for b in built]:
+            raise ScenarioError(f"{where}: unless {step.unless!r}, not an earlier step")
         if step.always:
             # An optional step's capture may draw nothing without
             # stopping the scenario, so a restore must not depend on it:

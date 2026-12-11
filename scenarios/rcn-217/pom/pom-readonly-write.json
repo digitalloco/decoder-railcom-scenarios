@@ -1,12 +1,12 @@
 {
   "$schema": "../../../schema/scenario.schema.json",
   "name": "pom-readonly-write",
-  "description": "A POM write to a read-only byte of the RailCom block, the version number before the point, is answered with the value that is there, and the value stays. CV31, CV32 and the byte are read first and always written back.",
+  "description": "A POM write to a read-only byte of the RailCom block, the version number before the point, is answered with the value that is there, and the value stays. CV31, CV32 and the byte are read first and written back, CV31 and CV32 only if they no longer hold their original values.",
   "feature": "block",
   "depth": "full",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "Writes 0 to block byte 128 (CV385 with CV31 = 0, CV32 = 255), which Table 9 marks read-only and mandatory, and whose value 0 would be no version. A decoder that follows Table 9 leaves it; the original is captured first and always written back, which repairs a decoder that did take the write. CV31 and CV32 are read twice first and always restored with two POM writes each; if either cannot be read, nothing is written.",
+  "notes": "Writes 0 to block byte 128 (CV385 with CV31 = 0, CV32 = 255), which Table 9 marks read-only and mandatory, and whose value 0 would be no version. A decoder that follows Table 9 leaves it; the original is captured first and always written back, which repairs a decoder that did take the write. CV31 and CV32 are read twice first and restored with two POM writes each unless the second of two reads just before the write shows the original value still there; if either cannot be read, nothing is written.",
   "steps": [
     {
       "id": "pom-readonly-write-01",
@@ -116,10 +116,16 @@
           "document": "RCN-217 2025-11-24",
           "clause": "5.1.2",
           "item": "a POM write is answered with the value after the write, and only with the new value"
+        },
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "a decoder that needs only one block of 256 bytes has CV31 and CV32 set to fixed values and read-only"
         }
       ],
-      "level": "mandatory",
-      "feature": "pom"
+      "level": "optional",
+      "feature": "pom",
+      "note": "Optional: RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix CV31 and CV32 and make them read-only, and such a decoder refuses this write. The read-back steps after the pointer writes decide whether the page the decoder holds is the page this scenario needs."
     },
     {
       "id": "pom-readonly-write-06",
@@ -137,10 +143,61 @@
           "document": "RCN-217 2025-11-24",
           "clause": "5.1.2",
           "item": "a POM write is answered with the value after the write, and only with the new value"
+        },
+        {
+          "document": "RCN-225 2026-07-27",
+          "clause": "2.1",
+          "item": "a decoder that needs only one block of 256 bytes has CV31 and CV32 set to fixed values and read-only"
         }
       ],
-      "level": "mandatory",
-      "feature": "pom"
+      "level": "optional",
+      "feature": "pom",
+      "note": "Optional: RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix CV31 and CV32 and make them read-only, and such a decoder refuses this write. The read-back steps after the pointer writes decide whether the page the decoder holds is the page this scenario needs."
+    },
+    {
+      "id": "pom-readonly-write-13",
+      "name": "read CV31 back: the pointer holds 0",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,00}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "feature": "pom",
+      "note": "Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold another page; the steps that go through the page are then not run."
+    },
+    {
+      "id": "pom-readonly-write-14",
+      "name": "read CV32 back: the pointer holds 255",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,FF}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "feature": "pom",
+      "note": "Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold another page; the steps that go through the page are then not run.",
+      "needs": "read CV31 back: the pointer holds 0"
     },
     {
       "id": "pom-readonly-write-07",
@@ -162,7 +219,8 @@
         }
       ],
       "level": "mandatory",
-      "note": "A decoder without the block stops here: nothing more is written and the pointer is still restored."
+      "note": "A decoder without the block stops here: nothing more is written and the pointer is still restored.",
+      "needs": "read CV32 back: the pointer holds 255"
     },
     {
       "id": "pom-readonly-write-08",
@@ -187,7 +245,8 @@
           "item": "Table 9: byte 128 is R, read-only"
         }
       ],
-      "level": "mandatory"
+      "level": "mandatory",
+      "needs": "read CV32 back: the pointer holds 255"
     },
     {
       "id": "pom-readonly-write-09",
@@ -207,7 +266,8 @@
           "item": "Table 9: byte 128 is R, read-only"
         }
       ],
-      "level": "mandatory"
+      "level": "mandatory",
+      "needs": "read CV32 back: the pointer holds 255"
     },
     {
       "id": "pom-readonly-write-10",
@@ -232,6 +292,52 @@
       "note": "A rewrite of the value that is there on a decoder that left the byte alone; a repair on one that took the write of 0."
     },
     {
+      "id": "pom-readonly-write-15",
+      "name": "CV31 before the restore: a first read, to take in a late reply",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "feature": "pom",
+      "note": "Not judged. A POM value may come late, in the window of the next read. This read takes in a late value of an earlier read, so that the read after it can only show this CV."
+    },
+    {
+      "id": "pom-readonly-write-17",
+      "name": "CV31 before the restore, read again: still its original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "feature": "pom",
+      "note": "The read before this one is of the same CV, so the value seen here is this CV's, late or not. When it is the original value the write back is not sent, which is the case on a decoder with a fixed page pointer (RCN-225 2.1). In every other case, another value, ACK then NACK or no reply, the write back is sent."
+    },
+    {
       "id": "pom-readonly-write-11",
       "name": "write CV31 back: answered with its original value",
       "send": {
@@ -251,7 +357,54 @@
       ],
       "level": "mandatory",
       "always": true,
-      "feature": "pom"
+      "feature": "pom",
+      "unless": "CV31 before the restore, read again: still its original value"
+    },
+    {
+      "id": "pom-readonly-write-16",
+      "name": "CV32 before the restore: a first read, to take in a late reply",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "feature": "pom",
+      "note": "Not judged. A POM value may come late, in the window of the next read. This read takes in a late value of an earlier read, so that the read after it can only show this CV."
+    },
+    {
+      "id": "pom-readonly-write-18",
+      "name": "CV32 before the restore, read again: still its original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "feature": "pom",
+      "note": "The read before this one is of the same CV, so the value seen here is this CV's, late or not. When it is the original value the write back is not sent, which is the case on a decoder with a fixed page pointer (RCN-225 2.1). In every other case, another value, ACK then NACK or no reply, the write back is sent."
     },
     {
       "id": "pom-readonly-write-12",
@@ -273,7 +426,8 @@
       ],
       "level": "mandatory",
       "always": true,
-      "feature": "pom"
+      "feature": "pom",
+      "unless": "CV32 before the restore, read again: still its original value"
     }
   ]
 }

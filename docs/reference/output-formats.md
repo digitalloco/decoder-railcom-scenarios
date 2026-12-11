@@ -13,7 +13,7 @@ results name a real decoder and are not committed.
 
 ## results.json
 
-One JSON object, `"format": "decoder-railcom-scenarios/13"`.
+One JSON object, `"format": "decoder-railcom-scenarios/14"`.
 
 | Field | Content |
 | ----- | ------- |
@@ -44,8 +44,9 @@ that captured nothing), and every cutout in the window as
 clause (`scenario-format.md`, "Invariants"); an advisory finding does
 not set the exit status.
 
-A step also carries `feature` and `expects_reply`, `always` and
-`power_cut_ms` from the scenario, `uncertainty` (null, or the `id`,
+A step also carries `feature` and `expects_reply`, `always`,
+`unless` (null, or the name of the check step) and `power_cut_ms`
+from the scenario, `uncertainty` (null, or the `id`,
 `passes` and `misses` of a tentative step, the scenario's `pass` and
 `miss`), and `retries`: one entry per retry of a CV read or a
 restore write (`scenario-format.md`, "Retries"), with its `retry`
@@ -53,12 +54,15 @@ number from 1, the `repeat` copies sent, and its own `sent`,
 `verdict`, `detail`, `matched_cutout`, `cutouts` and `invariants`.
 In the summary, `not_run` counts the NOT_RUN steps by reason:
 `not offered` (the scenario's opening reply never came), `profile` (a
-value or fact the profile lacks) and `earlier step`. Each entry of
+value or fact the profile lacks), `needs` (the step it builds on did
+not pass), `unless` (the check it names passed, so it had nothing to
+do) and `earlier step`. Each entry of
 `retried` names the `scenario`, `step`, `request` and first
 `verdict`, the number of `retries`, the copies in each (`repeat`),
 and `answered_on_retry`, the retry that passed or null. Each entry of
 `restore_unconfirmed` names the `scenario` and `step` of an `always`
-step that passed on no attempt. `readings` holds, for each U id, the
+step that passed on no attempt, other than a check step that another
+step names in `unless`. `readings` holds, for each U id, the
 tentative steps that ran, each with its `scenario`, `step`, `verdict`
 and `consistent_with`, the reading the verdict is consistent with, or
 null where a mismatch tells nothing. The run's `layer` (`triage`,

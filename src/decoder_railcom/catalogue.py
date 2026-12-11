@@ -109,6 +109,8 @@ def _level(st: Step) -> str:
         out += ", always"
     if st.needs:
         out += f", needs `{st.needs}`"
+    if st.unless:
+        out += f", unless `{st.unless}`"
     if st.uncertainty is not None:
         out += f", reading {st.uncertainty.id}"
     return out

@@ -1582,15 +1582,22 @@ class CvDecoder(DccaDecoder):
         super().send(packet, repeat)
 
 
+# The model's pointer starts at 0, 0. A restore of CV31 or CV32 is
+# NOT_RUN where the second of the two reads before it finds the
+# original value still there. The first read is not judged; the second
+# is ABSENT where the scenario left the CV changed, and the restore is
+# then sent. Lists are in file order.
 C2_VERDICTS = {
     "pom-write-single-copy": [PASS] * 6,
     "pom-write-interrupted": [PASS] * 8,
-    "pom-short-form-single-copy": [PASS] * 9,
+    # The single copy is not taken, so neither CV was changed.
+    "pom-short-form-single-copy": [PASS] * 9 + [NOT_RUN, PASS, PASS, NOT_RUN],
     "xpom-write-benign": [PASS] * 11,
-    "pom-readonly-write": [PASS] * 12,
+    "pom-readonly-write": [PASS] * 14 + [NOT_RUN, PASS, ABSENT, PASS],
     "dcca-changecount": [PASS] * 9,
-    "paging-window": [PASS] * 10,
-    "capability-page-pom": [PASS] * 14,
+    "paging-window": [PASS] * 12 + [NOT_RUN, PASS, PASS, NOT_RUN],
+    "capability-page-pom": [PASS] * 16 + [NOT_RUN, PASS, ABSENT, PASS],
+    "pom-railcom-block": [PASS] * 16 + [NOT_RUN, PASS, ABSENT, PASS],
 }
 
 
@@ -1728,8 +1735,10 @@ def test_single_copy_writes_are_caught() -> None:
             PASS,
         ],
         # CV31 was 0 already, so its read-back still passes: the vacuity
-        # the scenario's notes warn of.
-        "pom-short-form-single-copy": [PASS] * 4 + [DEVIATION, PASS, FAIL, PASS, PASS],
+        # the scenario's notes warn of. For the same reason the CV31
+        # restore is not sent; CV32 was changed and is written back.
+        "pom-short-form-single-copy": [PASS] * 4
+        + [DEVIATION, PASS, FAIL, PASS, PASS, NOT_RUN, PASS, ABSENT, PASS],
         "xpom-write-benign": [PASS] * 6 + [DEVIATION, FAIL, PASS, PASS, PASS],
     }
     for name, verdicts in expected.items():
@@ -2072,3 +2081,422 @@ def test_clause_index_is_current() -> None:
         ["5.1.10", "Table 6", "5.1.2", "Annex D", "5.1"], key=clause_index.clause_key
     )
     assert keyed == ["5.1", "5.1.2", "5.1.10", "Annex D", "Table 6"]
+
+
+# -- unless, and a decoder with a fixed page pointer --
+
+
+def _unless_steps() -> list[dict[str, object]]:
+    """A check read of CV8 for 145, a step that is to run unless the
+    check passed, and a step after it."""
+    cite = [{"document": "RCN-217 2025-11-24", "clause": "5.1.1", "item": "i"}]
+    return [
+        {
+            "name": "check",
+            "send": {"packet": "$A E4 07 00", "repeat": 1},
+            "expect": {"ch2": "{DG}*{SYM:0,91}{DG}*"},
+            "cutout_window": 1,
+            "cites": cite,
+            "level": "optional",
+        },
+        {
+            "name": "act",
+            "unless": "check",
+            "send": {"packet": "$A E4 06 00", "repeat": 1},
+            "expect": {"ch2": "{DG}*{SYM:0,*}{DG}*"},
+            "cutout_window": 1,
+            "cites": cite,
+            "level": "mandatory",
+        },
+        {
+            "name": "after",
+            "send": {"packet": "$A E4 1C 00", "repeat": 1},
+            "expect": {"ch2": "{DG}*{SYM:0,*}{DG}*"},
+            "cutout_window": 1,
+            "cites": cite,
+            "level": "mandatory",
+        },
+    ]
+
+
+def _unless_script(check_ch2: str) -> dict[bytes, list[Cutout]]:
+    """Replies for `_unless_steps`: `check_ch2` to the check read, a
+    value to the other two reads."""
+    v = PARAMS.values()
+    read8, act, after = (
+        build_packet(Send(f"$A E4 {cv} 00", 1), v) for cv in ("07", "06", "1C")
+    )
+    return {
+        read8: [cut(read8, "", check_ch2)],
+        act: [cut(act, "", _pom(5))],
+        after: [cut(after, "", _pom(14))],
+    }
+
+
+@pytest.mark.parametrize(
+    ("ch2", "check", "act"),
+    [
+        (_pom(145), PASS, NOT_RUN),
+        (_pom(144), ABSENT, PASS),  # another value
+        ("0F3C", ABSENT, PASS),  # ACK then NACK
+        ("", NO_REPLY, PASS),  # no reply
+    ],
+)
+def test_unless_runs_a_step_only_when_the_check_did_not_pass(
+    tmp_path: Path, ch2: str, check: str, act: str
+) -> None:
+    sc = load(_write_scenario(tmp_path / "u.json", _unless_steps(), "rcn-217/pom"))
+    v = PARAMS.values()
+    act_packet = build_packet(Send("$A E4 06 00", 1), v)
+    ctl = FakeController(_unless_script(ch2), BACKGROUND)
+    results = run_scenario(ctl, sc, PARAMS)
+    assert [r.verdict for r in results] == [check, act, PASS]
+    sent = [p for p, _ in ctl.sent]
+    assert (act_packet in sent) == (act != NOT_RUN)
+    if act == NOT_RUN:
+        assert results[1].detail == "unless 'check', which passed"
+        summary = runner.summarise([{"steps": [runner.step_json(r) for r in results]}])
+        assert summary["not_run"] == {"unless": 1}
+        assert runner.not_run_reason(results[1].detail) == "unless"
+
+
+def test_unless_must_name_an_earlier_step(tmp_path: Path) -> None:
+    steps = _unless_steps()
+    steps[1]["unless"] = "after"
+    with pytest.raises(ScenarioError, match="unless 'after', not an earlier step"):
+        load(_write_scenario(tmp_path / "u.json", steps, "rcn-217/pom"))
+
+
+def test_a_check_that_fails_is_not_an_unconfirmed_restore(tmp_path: Path) -> None:
+    # Both steps always: a check that does not pass is no warning, but
+    # a restore after it that does not pass still is.
+    steps = _unless_steps()[:2]
+    for s in steps:
+        s["always"] = True
+    steps[1]["expect"] = {"ch2": "{DG}*{SYM:0,*}{DG}*"}  # a value, not silence
+    sc = load(_write_scenario(tmp_path / "u.json", steps, "rcn-217/pom"))
+    read8 = build_packet(Send("$A E4 07 00", 1), PARAMS.values())
+    act_packet = build_packet(Send("$A E4 06 00", 1), PARAMS.values())
+    script = {read8: [cut(read8, "", "0F3C")], act_packet: [cut(act_packet)]}
+    results = run_scenario(FakeController(script, BACKGROUND), sc, PARAMS)
+    assert [r.verdict for r in results] == [ABSENT, NO_REPLY]
+    checks = {"check"}
+    assert [runner.unconfirmed_restore(r, checks) for r in results] == [False, True]
+    steps_json = [runner.step_json(r) for r in results]
+    assert steps_json[1]["unless"] == "check"
+    summary = runner.summarise([{"name": "u", "steps": steps_json}])
+    assert [r["step"] for r in summary["restore_unconfirmed"]] == ["act"]
+
+
+def test_a_check_that_passes_only_on_a_retry_leaves_the_step_to_run(
+    tmp_path: Path,
+) -> None:
+    # One copy of the check read draws ACK then NACK, three copies the
+    # value: the check is ABSENT with a retry that passed, a doubt, so
+    # the step after it is sent.
+    read8 = build_packet(Send("$A E4 07 00", 1), PARAMS.values())
+
+    class AnswersThreeCopies(FakeController):
+        def send(self, packet: bytes, repeat: int) -> None:
+            if packet == read8:
+                ch2 = _pom(145) if repeat >= 3 else "0F3C"
+                self.script[read8] = [cut(read8, "", ch2)]
+            super().send(packet, repeat)
+
+    sc = load(_write_scenario(tmp_path / "u.json", _unless_steps(), "rcn-217/pom"))
+    ctl = AnswersThreeCopies(_unless_script("0F3C"), BACKGROUND)
+    results = run_scenario(ctl, sc, PARAMS, retry=config.Retry())
+    assert results[0].verdict == ABSENT
+    assert [(r.repeat, r.verdict) for r in results[0].retries] == [(3, PASS)]
+    assert results[1].verdict == PASS and results[1].sent is not None
+
+
+def test_a_check_that_did_not_run_leaves_the_step_to_run(tmp_path: Path) -> None:
+    # The check needs a step that did not pass, so it is NOT_RUN: a
+    # doubt, and the step after it is sent.
+    gate = dict(_unless_steps()[2], name="gate", level="optional")
+    gate["expect"] = {"ch2": "{DG}*{SYM:0,FF}{DG}*"}
+    check, act, after = _unless_steps()
+    check["needs"] = "gate"
+    steps = [gate, check, act, after]
+    sc = load(_write_scenario(tmp_path / "u.json", steps, "rcn-217/pom"))
+    ctl = FakeController(_unless_script(_pom(145)), BACKGROUND)
+    results = run_scenario(ctl, sc, PARAMS)
+    assert [r.verdict for r in results] == [ABSENT, NOT_RUN, PASS, PASS]
+    assert results[2].sent is not None
+
+
+def test_a_check_that_is_an_error_leaves_an_always_step_to_run(
+    tmp_path: Path,
+) -> None:
+    # The station refuses the check read: ERROR stops the scenario, and
+    # the always step after the check is still sent.
+    steps = _unless_steps()
+    for s in steps[:2]:
+        s["always"] = True
+    sc = load(_write_scenario(tmp_path / "u.json", steps, "rcn-217/pom"))
+    read8 = build_packet(Send("$A E4 07 00", 1), PARAMS.values())
+    ctl = FakeController(_unless_script(_pom(145)), BACKGROUND, refuse={read8})
+    results = run_scenario(ctl, sc, PARAMS)
+    assert [r.verdict for r in results] == [ERROR, PASS, NOT_RUN]
+    assert results[1].sent is not None
+
+
+class FixedPointerDecoder(CvDecoder):
+    """The model decoder with a fixed page pointer, as RCN-225 2.1
+    allows for a decoder that needs only one block: CV31 and CV32 hold
+    POINTER and answer every write to them, POM or short form, with
+    ACK then NACK and no change."""
+
+    POINTER = (0, 255)
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.cv[31], self.cv[32] = self.POINTER
+
+    def _cv_reply(self, p: bytes, repeat: int) -> str | None:
+        short_form = p[1] == 0xF5 and len(p) == 4
+        pointer_write = len(p) == 4 and p[1] in (0xE8, 0xEC) and p[2] in (0x1E, 0x1F)
+        if short_form or pointer_write:
+            return "0F3C"
+        return super()._cv_reply(p, repeat)
+
+
+def _pointer_writes(packets: list[bytes]) -> int:
+    """How many POM byte writes to CV31 or CV32 are among `packets`."""
+    return sum(1 for p in packets if p[1] == 0xEC and p[2] in (0x1E, 0x1F))
+
+
+# Verdicts on the decoder fixed at 0, 255, by step id. The pointer writes
+# are ABSENT; the read-backs decide whether the page steps run; the
+# restores are not sent, since the pointer never changed.
+FIXED_POINTER_VERDICTS: dict[str, dict[int, str]] = {
+    "paging-window": {
+        **dict.fromkeys(range(1, 6), PASS),
+        6: ABSENT, 7: ABSENT, 11: PASS, 12: ABSENT, 8: NOT_RUN,
+        13: PASS, 15: PASS, 9: NOT_RUN, 14: PASS, 16: PASS, 10: NOT_RUN,
+    },
+    "capability-page-pom": {
+        **dict.fromkeys(range(1, 5), PASS),
+        5: ABSENT, 6: ABSENT, 15: PASS, 16: ABSENT,
+        **dict.fromkeys(range(7, 13), NOT_RUN),
+        17: PASS, 19: PASS, 13: NOT_RUN, 18: PASS, 20: PASS, 14: NOT_RUN,
+    },
+    "pom-railcom-block": {
+        **dict.fromkeys(range(1, 6), PASS),
+        6: ABSENT, 7: ABSENT, 8: ABSENT, 15: PASS, 16: PASS,
+        14: PASS, 9: PASS, 10: PASS, 11: PASS,
+        17: PASS, 19: PASS, 12: NOT_RUN, 18: PASS, 20: PASS, 13: NOT_RUN,
+    },
+    "pom-readonly-write": {
+        **dict.fromkeys(range(1, 5), PASS),
+        5: ABSENT, 6: ABSENT, 13: PASS, 14: PASS,
+        7: PASS, 8: PASS, 9: PASS, 10: PASS,
+        15: PASS, 17: PASS, 11: NOT_RUN, 16: PASS, 18: PASS, 12: NOT_RUN,
+    },
+    "pom-short-form-single-copy": {
+        **dict.fromkeys(range(1, 8), PASS),
+        10: PASS, 12: PASS, 8: NOT_RUN, 11: PASS, 13: PASS, 9: NOT_RUN,
+    },
+}  # fmt: skip
+
+
+def _by_id(results: list[runner.StepResult]) -> dict[int, str]:
+    return {int(r.step.id.rsplit("-", 1)[1]): r.verdict for r in results}
+
+
+def _assert_no_restore_warning(sc_name: str, results: list[runner.StepResult]) -> None:
+    sc = load(scenario_path(sc_name))
+    checks = {s.unless for s in sc.steps if s.unless is not None}
+    assert not any(runner.unconfirmed_restore(r, checks) for r in results)
+    steps = [runner.step_json(r) for r in results]
+    summary = runner.summarise([{"name": sc_name, "steps": steps}])
+    assert summary["restore_unconfirmed"] == []
+
+
+@pytest.mark.parametrize("name", sorted(FIXED_POINTER_VERDICTS))
+def test_pointer_scenarios_on_a_decoder_with_a_fixed_page_pointer(name: str) -> None:
+    sc = load(scenario_path(name))
+    ctl = FixedPointerDecoder({}, BACKGROUND)
+    params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
+    results = run_scenario(ctl, sc, params, FACTS, retry=config.Retry())
+    assert _by_id(results) == FIXED_POINTER_VERDICTS[name], [
+        (r.step.id, r.verdict, r.detail) for r in results
+    ]
+    # Every write to CV31 or CV32 came from a pointer-setting step, none
+    # from an always step: the restores were never sent.
+    assert not any(
+        r.step.always and r.sent is not None and _pointer_writes([r.sent])
+        for r in results
+    )
+    from_steps = [r.sent for r in results if r.sent is not None and not r.step.always]
+    assert _pointer_writes([p for p, _ in ctl.sent]) == _pointer_writes(from_steps)
+    for r in results:
+        if r.step.unless is not None:
+            assert r.verdict == NOT_RUN and r.detail.startswith("unless ")
+    _assert_no_restore_warning(name, results)
+    assert (ctl.cv[31], ctl.cv[32]) == (0, 255)
+
+
+def test_readonly_write_on_a_pointer_fixed_at_page_zero() -> None:
+    # The decoder holds page 0, 0, not the RailCom block: the block steps
+    # are NOT_RUN, so $R128 is never captured and the always step that
+    # writes it back is NOT_RUN too; the pointer checks are still reached.
+    class PageZero(FixedPointerDecoder):
+        POINTER = (0, 0)
+
+    sc = load(scenario_path("pom-readonly-write"))
+    ctl = PageZero({}, BACKGROUND)
+    params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
+    results = run_scenario(ctl, sc, params, FACTS, retry=config.Retry())
+    assert _by_id(results) == {
+        **dict.fromkeys(range(1, 5), PASS),
+        5: ABSENT, 6: ABSENT, 13: PASS, 14: ABSENT,
+        7: NOT_RUN, 8: NOT_RUN, 9: NOT_RUN, 10: NOT_RUN,
+        15: PASS, 17: PASS, 11: NOT_RUN, 16: PASS, 18: PASS, 12: NOT_RUN,
+    }  # fmt: skip
+    assert "$R128" in _by_id_detail(results)[10]
+    _assert_no_restore_warning(sc.name, results)
+
+
+def _by_id_detail(results: list[runner.StepResult]) -> dict[int, str]:
+    return {int(r.step.id.rsplit("-", 1)[1]): r.detail for r in results}
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["paging-window", "capability-page-pom", "pom-railcom-block", "pom-readonly-write"],
+)
+def test_pointer_restored_from_a_page_no_scenario_selects(name: str) -> None:
+    # With the pointer at 1, 7 every scenario changes both CVs, so both
+    # checks are ABSENT and both restores are sent and pass.
+    class Elsewhere(CvDecoder):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.cv[31], self.cv[32] = 1, 7
+
+    sc = load(scenario_path(name))
+    ctl = Elsewhere({}, BACKGROUND)
+    start = dict(ctl.cv)
+    params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
+    results = run_scenario(ctl, sc, params, FACTS)
+    checks = {s.unless for s in sc.steps if s.unless is not None}
+    assert len(checks) == 2
+    for r in results:
+        if r.step.name in checks:
+            assert r.verdict == ABSENT, (r.step.id, r.verdict)
+        if r.step.unless is not None:
+            assert r.verdict == PASS and r.sent is not None, (r.step.id, r.verdict)
+    _assert_no_restore_warning(name, results)
+    assert ctl.cv == start
+
+
+class LateReads(CvDecoder):
+    """The model decoder, which from the first write to CV32 on answers
+    a single copy of a POM read one read late: the cutouts of a read
+    hold the value of the read before it, or an ACK where there was
+    none. RCN-217 5.1.1 lets a value come in a later cutout."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.late = False
+        self.pending: str | None = None
+
+    def _cv_reply(self, p: bytes, repeat: int) -> str | None:
+        reply = super()._cv_reply(p, repeat)
+        pom = len(p) == 4 and p[1] >> 4 == 0xE
+        if pom and p[1] & 0xFC == 0xEC and p[2] == 0x1F:
+            self.late = True
+        if not (self.late and pom and p[1] & 0xFC == 0xE4 and repeat == 1):
+            return reply
+        stale, self.pending = self.pending, reply
+        return stale or "0F"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["paging-window", "capability-page-pom", "pom-railcom-block", "pom-readonly-write"],
+)
+def test_a_late_value_of_another_cv_does_not_stop_a_restore(name: str) -> None:
+    # The first read of CV32 before the restore holds the late value of
+    # CV31, 0, which is also the original value of CV32. It is not
+    # judged. The second read holds CV32 itself, so a pointer the
+    # scenario changed is written back.
+    sc = load(scenario_path(name))
+    ctl = LateReads({}, BACKGROUND)
+    start = dict(ctl.cv)
+    params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
+    results = run_scenario(ctl, sc, params, FACTS)
+    assert ctl.late
+    assert ctl.cv == start, [(r.step.id, r.verdict, r.detail) for r in results]
+
+
+class FixedPointerAsRecorded(FixedPointerDecoder):
+    """The fixed pointer with the replies one decoder gave: the pointer
+    is 0, 255, two copies of the short form draw a NACK alone and one
+    copy draws nothing, and the page holds a value at byte 0 only, so
+    a read or write of any other byte draws ACK then NACK."""
+
+    def _get(self, where: tuple[str, int]) -> int | None:
+        kind, i = where
+        if kind == "blk":
+            return {0: 2}.get(i)
+        return super()._get(where)
+
+    def _cv_reply(self, p: bytes, repeat: int) -> str | None:
+        if p[1] == 0xF5 and len(p) == 4:
+            return "3C" if repeat >= self.copies else None
+        return super()._cv_reply(p, repeat)
+
+
+# What differs from FIXED_POINTER_VERDICTS: the decoder holds page
+# 0, 255 but not the RailCom block, so the block steps run and fail,
+# and the read-only write has no value to work on.
+AS_RECORDED_VERDICTS: dict[str, dict[int, str]] = {
+    "pom-railcom-block": {9: FAIL, 10: FAIL},
+    "pom-readonly-write": {7: FAIL, 8: NOT_RUN, 9: NOT_RUN, 10: NOT_RUN},
+}
+
+
+def _assert_no_restore_sent(ctl: CvDecoder, results: list[runner.StepResult]) -> None:
+    """Every write to CV31 or CV32 came from a pointer-setting step,
+    none from an always step."""
+    from_steps = [r.sent for r in results if r.sent is not None and not r.step.always]
+    assert _pointer_writes([p for p, _ in ctl.sent]) == _pointer_writes(from_steps)
+
+
+@pytest.mark.parametrize("name", sorted(FIXED_POINTER_VERDICTS))
+def test_pointer_scenarios_on_a_fixed_pointer_as_one_decoder_answered(
+    name: str,
+) -> None:
+    sc = load(scenario_path(name))
+    ctl = FixedPointerAsRecorded({}, BACKGROUND)
+    params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
+    results = run_scenario(ctl, sc, params, FACTS, retry=config.Retry())
+    expected = FIXED_POINTER_VERDICTS[name] | AS_RECORDED_VERDICTS.get(name, {})
+    assert _by_id(results) == expected, [
+        (r.step.id, r.verdict, r.detail) for r in results
+    ]
+    _assert_no_restore_sent(ctl, results)
+    _assert_no_restore_warning(name, results)
+    assert (ctl.cv[31], ctl.cv[32]) == (0, 255)
+
+
+class LateFixedPointer(LateReads, FixedPointerDecoder):
+    """A fixed pointer on a decoder that answers reads one read late."""
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["paging-window", "capability-page-pom", "pom-railcom-block", "pom-readonly-write"],
+)
+def test_a_late_value_sends_no_restore_to_a_fixed_pointer(name: str) -> None:
+    # The first read before each restore takes in the late value of
+    # the read before it. The second holds the CV itself, unchanged.
+    sc = load(scenario_path(name))
+    ctl = LateFixedPointer({}, BACKGROUND)
+    params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
+    results = run_scenario(ctl, sc, params, FACTS)
+    assert ctl.late
+    _assert_no_restore_sent(ctl, results)
+    _assert_no_restore_warning(name, results)

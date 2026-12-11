@@ -157,6 +157,10 @@
           "description": "The name of an earlier step in this scenario; this step is NOT_RUN unless that one passed, so that it cannot pass trivially.",
           "type": "string"
         },
+        "unless": {
+          "description": "The name of an earlier step in this scenario; this step is NOT_RUN when that one passed. It is for a step that only has work to do when an earlier check did not pass, such as a restore write after a read that shows the original value.",
+          "type": "string"
+        },
         "power_cut_ms": {
           "description": "Take the track power off for this many milliseconds before the send. Needs a send.",
           "type": "integer",

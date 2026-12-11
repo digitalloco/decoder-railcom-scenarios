@@ -1032,11 +1032,12 @@ CV32 = 255): byte 0 holds the maker ID as CV8 does, bytes 128 and 129
 the RailCom version. Also the short-form write of CV31 and CV32. CV31
 and CV32 are put back.
 
-Assumes: CV31 and CV32 are read first and always written back, even
-after a failed step; if either cannot be read, nothing is written. The
-pointer is set twice, by the short form and by two ordinary POM writes,
-so that the block reads do not depend on the short form, which a decoder
-need not offer.
+Assumes: CV31 and CV32 are read first and written back, even after a
+failed step, unless the second of two reads just before the write shows
+the original value still there; if either cannot be read, nothing is
+written. The pointer is set twice, by the short form and by two ordinary
+POM writes, so that the block reads do not depend on the short form,
+which a decoder need not offer.
 
 **pom-railcom-block-01** read CV31: its original value (Advisory:
 RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4
@@ -1089,18 +1090,6 @@ written.)
 - RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
   in a later cutout
 
-**pom-railcom-block-14** CV8 is not 238: the maker ID is the short one
-(A guard for the compare of block byte 0. With a long maker ID (CV8 =
-238, RCN-225) byte 0 is CV108, not CV8 (RCN-217 Table 9), and the
-compare is not run.)
-
-- sends `$A E4 07 00`; window 10; optional
-- expects ch2 `{DG}*{SYM:0,!EE}{DG}*`
-- RCN-225 2, CV8: CV8 = 238 marks a long maker ID, held in CV107 and
-  CV108
-- RCN-217 4.2.4, Table 9: byte 0 corresponds to CV8, or to CV108 with a
-  long maker ID
-
 **pom-railcom-block-06** short-form write CV31 = 0, CV32 = 255: two ID 0
 in one channel 2 (Optional: a decoder need not offer the short form;
 ID13 capability bit 20 says whether it does.)
@@ -1110,19 +1099,63 @@ ID13 capability bit 20 says whether it does.)
 - RCN-217 4.3.2: the short-form write of CV31 and CV32 is answered with
   two ID 0 datagrams, CV31 first, in one channel 2
 
-**pom-railcom-block-07** POM write CV31 = 0: answered with 0
+**pom-railcom-block-07** POM write CV31 = 0: answered with 0 (Optional:
+RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix
+CV31 and CV32 and make them read-only, and such a decoder refuses this
+write. The read-back steps after the pointer writes decide whether the
+page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1E 00` x2; window 10; mandatory
+- sends `$A EC 1E 00` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,00}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
 
 **pom-railcom-block-08** POM write CV32 = 255: answered with 255
+(Optional: RCN-225 2.1 lets a decoder that needs only one block of 256
+bytes fix CV31 and CV32 and make them read-only, and such a decoder
+refuses this write. The read-back steps after the pointer writes decide
+whether the page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1F FF` x2; window 10; mandatory
+- sends `$A EC 1F FF` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,FF}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
+
+**pom-railcom-block-15** read CV31 back: the pointer holds 0 (Optional:
+a decoder with a fixed page pointer (RCN-225 2.1) may hold another page;
+the steps that go through the page are then not run.)
+
+- sends `$A E4 1E 00`; window 10; optional
+- expects ch2 `{DG}*{SYM:0,00}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-railcom-block-16** read CV32 back: the pointer holds 255
+(Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold
+another page; the steps that go through the page are then not run.)
+
+- sends `$A E4 1F 00`; window 10; optional, needs `read CV31 back: the
+  pointer holds 0`
+- expects ch2 `{DG}*{SYM:0,FF}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-railcom-block-14** CV8 is not 238: the maker ID is the short one
+(A guard for the compare of block byte 0. With a long maker ID (CV8 =
+238, RCN-225) byte 0 is CV108, not CV8 (RCN-217 Table 9), and the
+compare is not run.)
+
+- sends `$A E4 07 00`; window 10; optional, needs `read CV32 back: the
+  pointer holds 255`
+- expects ch2 `{DG}*{SYM:0,!EE}{DG}*`
+- RCN-225 2, CV8: CV8 = 238 marks a long maker ID, held in CV107 and
+  CV108
+- RCN-217 4.2.4, Table 9: byte 0 corresponds to CV8, or to CV108 with a
+  long maker ID
 
 **pom-railcom-block-09** block byte 0 (CV257): the maker ID, as CV8 for
 a short maker ID
@@ -1141,7 +1174,8 @@ byte holds the version before the point. A decoder without the block
 answers ACK then NACK (RCN-217 2.5) and fails this step, since byte 128
 is mandatory (4.2.4).)
 
-- sends `$A E5 80 00`; window 10; mandatory
+- sends `$A E5 80 00`; window 10; mandatory, needs `read CV32 back: the
+  pointer holds 255`
 - expects ch2 `{DG}*{SYM:0,*}{DG}*`
 - RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
   in a later cutout
@@ -1151,25 +1185,72 @@ is mandatory (4.2.4).)
 **pom-railcom-block-11** block byte 129 (CV386): RailCom version after
 the point
 
-- sends `$A E5 81 00`; window 10; mandatory
+- sends `$A E5 81 00`; window 10; mandatory, needs `read CV32 back: the
+  pointer holds 255`
 - expects ch2 `{DG}*{SYM:0,*}{DG}*|{ACK}+{NACK}`
 - RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
   in a later cutout
 - RCN-217 4.2.4: the RailCom block, CV31 = 0 and CV32 = 255: byte 129,
   the RailCom version after the point, is mandatory
 
+**pom-railcom-block-17** CV31 before the restore: a first read, to take
+in a late reply (Not judged. A POM value may come late, in the window of
+the next read. This read takes in a late value of an earlier read, so
+that the read after it can only show this CV.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-railcom-block-19** CV31 before the restore, read again: still its
+original value (The read before this one is of the same CV, so the value
+seen here is this CV's, late or not. When it is the original value the
+write back is not sent, which is the case on a decoder with a fixed page
+pointer (RCN-225 2.1). In every other case, another value, ACK then NACK
+or no reply, the write back is sent.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **pom-railcom-block-12** write CV31 back: answered with its original
 value
 
-- sends `$A EC 1E $P31` x2; window 10; mandatory, always
+- sends `$A EC 1E $P31` x2; window 10; mandatory, always, unless `CV31
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
 
+**pom-railcom-block-18** CV32 before the restore: a first read, to take
+in a late reply (Not judged. A POM value may come late, in the window of
+the next read. This read takes in a late value of an earlier read, so
+that the read after it can only show this CV.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-railcom-block-20** CV32 before the restore, read again: still its
+original value (The read before this one is of the same CV, so the value
+seen here is this CV's, late or not. When it is the original value the
+write back is not sent, which is the case on a decoder with a fixed page
+pointer (RCN-225 2.1). In every other case, another value, ACK then NACK
+or no reply, the write back is sent.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **pom-railcom-block-13** write CV32 back: answered with its original
 value
 
-- sends `$A EC 1F $P32` x2; window 10; mandatory, always
+- sends `$A EC 1F $P32` x2; window 10; mandatory, always, unless `CV32
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
@@ -1327,14 +1408,17 @@ in the window
 *full, firm; for vehicle decoders.* A POM write to a read-only byte of
 the RailCom block, the version number before the point, is answered with
 the value that is there, and the value stays. CV31, CV32 and the byte
-are read first and always written back.
+are read first and written back, CV31 and CV32 only if they no longer
+hold their original values.
 
 Assumes: Writes 0 to block byte 128 (CV385 with CV31 = 0, CV32 = 255),
 which Table 9 marks read-only and mandatory, and whose value 0 would be
 no version. A decoder that follows Table 9 leaves it; the original is
 captured first and always written back, which repairs a decoder that did
-take the write. CV31 and CV32 are read twice first and always restored
-with two POM writes each; if either cannot be read, nothing is written.
+take the write. CV31 and CV32 are read twice first and restored with two
+POM writes each unless the second of two reads just before the write
+shows the original value still there; if either cannot be read, nothing
+is written.
 
 **pom-readonly-write-01** read CV31: its original value (Advisory:
 RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4
@@ -1380,25 +1464,57 @@ written.)
 - RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
   in a later cutout
 
-**pom-readonly-write-05** POM write CV31 = 0: answered with 0
+**pom-readonly-write-05** POM write CV31 = 0: answered with 0 (Optional:
+RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix
+CV31 and CV32 and make them read-only, and such a decoder refuses this
+write. The read-back steps after the pointer writes decide whether the
+page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1E 00` x2; window 10; mandatory
+- sends `$A EC 1E 00` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,00}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
 
 **pom-readonly-write-06** POM write CV32 = 255: answered with 255
+(Optional: RCN-225 2.1 lets a decoder that needs only one block of 256
+bytes fix CV31 and CV32 and make them read-only, and such a decoder
+refuses this write. The read-back steps after the pointer writes decide
+whether the page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1F FF` x2; window 10; mandatory
+- sends `$A EC 1F FF` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,FF}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
+
+**pom-readonly-write-13** read CV31 back: the pointer holds 0 (Optional:
+a decoder with a fixed page pointer (RCN-225 2.1) may hold another page;
+the steps that go through the page are then not run.)
+
+- sends `$A E4 1E 00`; window 10; optional
+- expects ch2 `{DG}*{SYM:0,00}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-readonly-write-14** read CV32 back: the pointer holds 255
+(Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold
+another page; the steps that go through the page are then not run.)
+
+- sends `$A E4 1F 00`; window 10; optional, needs `read CV31 back: the
+  pointer holds 0`
+- expects ch2 `{DG}*{SYM:0,FF}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
 
 **pom-readonly-write-07** block byte 128 (CV385): the RailCom version
 before the point (A decoder without the block stops here: nothing more
 is written and the pointer is still restored.)
 
-- sends `$A E5 80 00`; window 10; mandatory
+- sends `$A E5 80 00`; window 10; mandatory, needs `read CV32 back: the
+  pointer holds 255`
 - expects ch2 `{DG}*{SYM:0,*}{DG}*`; captures `cv:R128`
 - RCN-217 4.2.4: RailCom block byte 128, version, mandatory and read-
   only
@@ -1406,7 +1522,8 @@ is written and the pointer is still restored.)
 **pom-readonly-write-08** POM write 0 to block byte 128: answered with
 the value that is there
 
-- sends `$A ED 80 00` x2; window 10; mandatory
+- sends `$A ED 80 00` x2; window 10; mandatory, needs `read CV32 back:
+  the pointer holds 255`
 - expects ch2 `{DG}*{SYM:0,$R128}{DG}*`
 - RCN-217 5.1.2: the reply carries the CV value after the write, not the
   value sent
@@ -1414,7 +1531,8 @@ the value that is there
 
 **pom-readonly-write-09** block byte 128 read back: unchanged
 
-- sends `$A E5 80 00`; window 10; mandatory
+- sends `$A E5 80 00`; window 10; mandatory, needs `read CV32 back: the
+  pointer holds 255`
 - expects ch2 `{DG}*{SYM:0,$R128}{DG}*`
 - RCN-217 4.2.4: Table 9: byte 128 is R, read-only
 
@@ -1427,18 +1545,64 @@ alone; a repair on one that took the write of 0.)
 - RCN-217 5.1.2: a POM write is answered with the value in the CV after
   the operation
 
+**pom-readonly-write-15** CV31 before the restore: a first read, to take
+in a late reply (Not judged. A POM value may come late, in the window of
+the next read. This read takes in a late value of an earlier read, so
+that the read after it can only show this CV.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-readonly-write-17** CV31 before the restore, read again: still its
+original value (The read before this one is of the same CV, so the value
+seen here is this CV's, late or not. When it is the original value the
+write back is not sent, which is the case on a decoder with a fixed page
+pointer (RCN-225 2.1). In every other case, another value, ACK then NACK
+or no reply, the write back is sent.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **pom-readonly-write-11** write CV31 back: answered with its original
 value
 
-- sends `$A EC 1E $P31` x2; window 10; mandatory, always
+- sends `$A EC 1E $P31` x2; window 10; mandatory, always, unless `CV31
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
 
+**pom-readonly-write-16** CV32 before the restore: a first read, to take
+in a late reply (Not judged. A POM value may come late, in the window of
+the next read. This read takes in a late value of an earlier read, so
+that the read after it can only show this CV.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-readonly-write-18** CV32 before the restore, read again: still its
+original value (The read before this one is of the same CV, so the value
+seen here is this CV's, late or not. When it is the original value the
+write back is not sent, which is the case on a decoder with a fixed page
+pointer (RCN-225 2.1). In every other case, another value, ACK then NACK
+or no reply, the write back is sent.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **pom-readonly-write-12** write CV32 back: answered with its original
 value
 
-- sends `$A EC 1F $P32` x2; window 10; mandatory, always
+- sends `$A EC 1F $P32` x2; window 10; mandatory, always, unless `CV32
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
@@ -1448,13 +1612,15 @@ value
 *light, firm; for vehicle decoders.* One copy of the short-form write of
 CV31 and CV32 must not change them: RCN-214 says the pair writes need
 two identical packets like the long form. CV31 and CV32 are read before
-and after and always written back.
+and after and written back unless they still hold their original values.
 
 Assumes: The single copy writes CV31 = 0, CV32 = 254, the capability
 page pointer, which is harmless if it did take. If the pointer already
 holds 0 and 254 the vector proves nothing. CV31 and CV32 are read twice
-first and always written back with two ordinary POM writes, even after a
-failed step; if either cannot be read, nothing is written.
+first and written back with two ordinary POM writes, even after a failed
+step, unless the second of two reads just before the write shows the
+original value still there; if either cannot be read, nothing is
+written.
 
 **pom-short-form-single-copy-01** read CV31: its original value
 (Advisory: RCN-225 marks CV31 and CV32 optional (type O), though RCN-217
@@ -1527,18 +1693,64 @@ would show one copy was acted on; the reads that follow are the proof.)
 - RCN-214 3.2: KKKK = 0101: two identical packets are required before
   the decoder may replace the CVs
 
+**pom-short-form-single-copy-10** CV31 before the restore: a first read,
+to take in a late reply (Not judged. A POM value may come late, in the
+window of the next read. This read takes in a late value of an earlier
+read, so that the read after it can only show this CV.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-short-form-single-copy-12** CV31 before the restore, read again:
+still its original value (The read before this one is of the same CV, so
+the value seen here is this CV's, late or not. When it is the original
+value the write back is not sent, which is the case on a decoder with a
+fixed page pointer (RCN-225 2.1). In every other case, another value,
+ACK then NACK or no reply, the write back is sent.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **pom-short-form-single-copy-08** write CV31 back: answered with its
 original value
 
-- sends `$A EC 1E $P31` x2; window 10; mandatory, always
+- sends `$A EC 1E $P31` x2; window 10; mandatory, always, unless `CV31
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
 
+**pom-short-form-single-copy-11** CV32 before the restore: a first read,
+to take in a late reply (Not judged. A POM value may come late, in the
+window of the next read. This read takes in a late value of an earlier
+read, so that the read after it can only show this CV.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**pom-short-form-single-copy-13** CV32 before the restore, read again:
+still its original value (The read before this one is of the same CV, so
+the value seen here is this CV's, late or not. When it is the original
+value the write back is not sent, which is the case on a decoder with a
+fixed page pointer (RCN-225 2.1). In every other case, another value,
+ACK then NACK or no reply, the write back is sent.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **pom-short-form-single-copy-09** write CV32 back: answered with its
 original value
 
-- sends `$A EC 1F $P32` x2; window 10; mandatory, always
+- sends `$A EC 1F $P32` x2; window 10; mandatory, always, unless `CV32
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
@@ -7798,15 +8010,16 @@ not say that a reserved bit reads 0 (U-26).)
 *light, firm; for vehicle decoders.* The capability page CV31 = 0, CV32
 = 254 read through the window by POM: bytes 0, 16, 17 and 33 with their
 reserved bits clear, and a write to it refused. CV31 and CV32 are read
-first and always written back.
+first and written back unless they still hold their original values.
 
-Assumes: CV31 and CV32 are read twice first and always written back with
-two POM writes each, even after a failed step; if either cannot be read,
-nothing is written. The write to the page is of 0xFF to byte 0, which
-RCN-225 says can only be read; a decoder that took it would have its
-capability byte wrong, which the vector shows, and the page is defined
-read-only so nothing is written back. The page is optional, so its reads
-are optional.
+Assumes: CV31 and CV32 are read twice first and written back with two
+POM writes each, even after a failed step, unless the second of two
+reads just before the write shows the original value still there; if
+either cannot be read, nothing is written. The write to the page is of
+0xFF to byte 0, which RCN-225 says can only be read; a decoder that took
+it would have its capability byte wrong, which the vector shows, and the
+page is defined read-only so nothing is written back. The page is
+optional, so its reads are optional.
 
 **capability-page-pom-01** read CV31: its original value (Advisory:
 RCN-225 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4
@@ -7853,24 +8066,56 @@ written.)
   in a later cutout
 
 **capability-page-pom-05** POM write CV31 = 0: answered with 0
+(Optional: RCN-225 2.1 lets a decoder that needs only one block of 256
+bytes fix CV31 and CV32 and make them read-only, and such a decoder
+refuses this write. The read-back steps after the pointer writes decide
+whether the page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1E 00` x2; window 10; mandatory
+- sends `$A EC 1E 00` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,00}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
 
 **capability-page-pom-06** POM write CV32 = 254: answered with 254
+(Optional: RCN-225 2.1 lets a decoder that needs only one block of 256
+bytes fix CV31 and CV32 and make them read-only, and such a decoder
+refuses this write. The read-back steps after the pointer writes decide
+whether the page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1F FE` x2; window 10; mandatory
+- sends `$A EC 1F FE` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,FE}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
+
+**capability-page-pom-15** read CV31 back: the pointer holds 0
+(Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold
+another page; the steps that go through the page are then not run.)
+
+- sends `$A E4 1E 00`; window 10; optional
+- expects ch2 `{DG}*{SYM:0,00}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**capability-page-pom-16** read CV32 back: the pointer holds 254
+(Optional: a decoder with a fixed page pointer (RCN-225 2.1) may hold
+another page; the steps that go through the page are then not run.)
+
+- sends `$A E4 1F 00`; window 10; optional, needs `read CV31 back: the
+  pointer holds 0`
+- expects ch2 `{DG}*{SYM:0,FE}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
 
 **capability-page-pom-07** page byte 0 (CV257): combined drive commands
 (The reserved bits are recorded, not judged: RCN-225 2.1 does not say
 that a reserved bit reads 0 (U-26).)
 
-- sends `$A E5 00 00`; window 10; optional
+- sends `$A E5 00 00`; window 10; optional, needs `read CV32 back: the
+  pointer holds 254`
 - expects ch2 `{DG}*{SYM:0,*}{DG}*`
 - RCN-225 2.1: page 254 byte 0: bit 0 the combined command, bits 1-7
   reserved
@@ -7879,7 +8124,8 @@ that a reserved bit reads 0 (U-26).)
 reserved bits are recorded, not judged: RCN-225 2.1 does not say that a
 reserved bit reads 0 (U-26).)
 
-- sends `$A E5 10 00`; window 10; optional
+- sends `$A E5 10 00`; window 10; optional, needs `read CV32 back: the
+  pointer holds 254`
 - expects ch2 `{DG}*{SYM:0,*}{DG}*`
 - RCN-225 2.1: byte 16: bit 0 the CV17/18 short form, bit 1 the CV31/32
   short form; bits 2 to 7 reserved
@@ -7888,7 +8134,8 @@ reserved bit reads 0 (U-26).)
 (The reserved bits are recorded, not judged: RCN-225 2.1 does not say
 that a reserved bit reads 0 (U-26).)
 
-- sends `$A E5 11 00`; window 10; optional
+- sends `$A E5 11 00`; window 10; optional, needs `read CV32 back: the
+  pointer holds 254`
 - expects ch2 `{DG}*{SYM:0,*}{DG}*`
 - RCN-225 2.1: byte 17: bit 0 XPOM, bit 1 POM on ID 12; bits 2 to 7
   reserved
@@ -7896,7 +8143,8 @@ that a reserved bit reads 0 (U-26).)
 **capability-page-pom-10** page byte 33 (CV290): function mapping kinds,
 bit 0 clear
 
-- sends `$A E5 21 00`; window 10; optional
+- sends `$A E5 21 00`; window 10; optional, needs `read CV32 back: the
+  pointer holds 254`
 - expects ch2 `{DG}*{SYM:0,*}{DG}*`, and pom bits_clear 01
 - RCN-225 2.1: byte 33: the mask of values CV96 may take; bit 0 is
   always 0
@@ -7906,7 +8154,8 @@ with 0xFF (Advisory because the page itself is optional: a decoder
 without it answers ACK then NACK or nothing. A decoder with the page
 that answers 0xFF took a write to a read-only page.)
 
-- sends `$A ED 00 FF` x2; window 10; advisory
+- sends `$A ED 00 FF` x2; window 10; advisory, needs `read CV32 back:
+  the pointer holds 254`
 - expects ch2 `{DG}*{SYM:0,!FF}{DG}*|{ACK}+{NACK}`
 - RCN-225 2.1: the page can only be read
 - RCN-217 5.1.2: the reply carries the CV value after the write, not the
@@ -7914,22 +8163,69 @@ that answers 0xFF took a write to a read-only page.)
 
 **capability-page-pom-12** page byte 0 read back: not 0xFF
 
-- sends `$A E5 00 00`; window 10; advisory
+- sends `$A E5 00 00`; window 10; advisory, needs `read CV32 back: the
+  pointer holds 254`
 - expects ch2 `{DG}*{SYM:0,!FF}{DG}*|{ACK}+{NACK}`
 - RCN-225 2.1: the page can only be read
+
+**capability-page-pom-17** CV31 before the restore: a first read, to
+take in a late reply (Not judged. A POM value may come late, in the
+window of the next read. This read takes in a late value of an earlier
+read, so that the read after it can only show this CV.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**capability-page-pom-19** CV31 before the restore, read again: still
+its original value (The read before this one is of the same CV, so the
+value seen here is this CV's, late or not. When it is the original value
+the write back is not sent, which is the case on a decoder with a fixed
+page pointer (RCN-225 2.1). In every other case, another value, ACK then
+NACK or no reply, the write back is sent.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
 
 **capability-page-pom-13** write CV31 back: answered with its original
 value
 
-- sends `$A EC 1E $P31` x2; window 10; mandatory, always
+- sends `$A EC 1E $P31` x2; window 10; mandatory, always, unless `CV31
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
 
+**capability-page-pom-18** CV32 before the restore: a first read, to
+take in a late reply (Not judged. A POM value may come late, in the
+window of the next read. This read takes in a late value of an earlier
+read, so that the read after it can only show this CV.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**capability-page-pom-20** CV32 before the restore, read again: still
+its original value (The read before this one is of the same CV, so the
+value seen here is this CV's, late or not. When it is the original value
+the write back is not sent, which is the case on a decoder with a fixed
+page pointer (RCN-225 2.1). In every other case, another value, ACK then
+NACK or no reply, the write back is sent.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **capability-page-pom-14** write CV32 back: answered with its original
 value
 
-- sends `$A EC 1F $P32` x2; window 10; mandatory, always
+- sends `$A EC 1F $P32` x2; window 10; mandatory, always, unless `CV32
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
@@ -7939,13 +8235,16 @@ value
 *light, tentative; for vehicle decoders.* U-23: whether CV257 on page
 CV31 = 0, CV32 = 0 reads as CV1, as "corresponds to CVs 1 to 256"
 suggests, or the page only defines the number space. CV31 and CV32 are
-read first and always written back.
+read first and written back unless they still hold their original
+values.
 
-Assumes: CV31 and CV32 are read twice first and always written back with
-two POM writes each, even after a failed step; if either cannot be read,
-nothing is written. Only the pointer is written. CV1 is read for the
-comparison and not written. Readings for U-23: A, CV257 reads as CV1; B,
-the page is a definition of the number space only.
+Assumes: CV31 and CV32 are read twice first and written back with two
+POM writes each, even after a failed step, unless the second of two
+reads just before the write shows the original value still there; if
+either cannot be read, nothing is written. Only the pointer is written.
+CV1 is read for the comparison and not written. Readings for U-23: A,
+CV257 reads as CV1; B, the page is a definition of the number space
+only.
 
 **paging-window-01** read CV31: its original value (Advisory: RCN-225
 marks CV31 and CV32 optional (type O), though RCN-217 4.2.4 marks
@@ -7994,19 +8293,50 @@ decoder without the CV the scenario stops here and nothing is written.)
 - RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
   in a later cutout
 
-**paging-window-06** POM write CV31 = 0: answered with 0
+**paging-window-06** POM write CV31 = 0: answered with 0 (Optional:
+RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix
+CV31 and CV32 and make them read-only, and such a decoder refuses this
+write. The read-back steps after the pointer writes decide whether the
+page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1E 00` x2; window 10; mandatory
+- sends `$A EC 1E 00` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,00}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
 
-**paging-window-07** POM write CV32 = 0: answered with 0
+**paging-window-07** POM write CV32 = 0: answered with 0 (Optional:
+RCN-225 2.1 lets a decoder that needs only one block of 256 bytes fix
+CV31 and CV32 and make them read-only, and such a decoder refuses this
+write. The read-back steps after the pointer writes decide whether the
+page the decoder holds is the page this scenario needs.)
 
-- sends `$A EC 1F 00` x2; window 10; mandatory
+- sends `$A EC 1F 00` x2; window 10; optional
 - expects ch2 `{DG}*{SYM:0,00}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
+- RCN-225 2.1: a decoder that needs only one block of 256 bytes has CV31
+  and CV32 set to fixed values and read-only
+
+**paging-window-11** read CV31 back: the pointer holds 0 (Optional: a
+decoder with a fixed page pointer (RCN-225 2.1) may hold another page;
+the steps that go through the page are then not run.)
+
+- sends `$A E4 1E 00`; window 10; optional
+- expects ch2 `{DG}*{SYM:0,00}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**paging-window-12** read CV32 back: the pointer holds 0 (Optional: a
+decoder with a fixed page pointer (RCN-225 2.1) may hold another page;
+the steps that go through the page are then not run.)
+
+- sends `$A E4 1F 00`; window 10; optional, needs `read CV31 back: the
+  pointer holds 0`
+- expects ch2 `{DG}*{SYM:0,00}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
 
 **paging-window-08** read CV257 on page 0, 0: the value of CV1 (Advisory
 under U-23: "corresponds to" (entspricht) does not say in so many words
@@ -8014,23 +8344,70 @@ that CV257 must read as CV1 through the window; a decoder that answers
 ACK then NACK, or another value, is consistent with reading the page as
 a definition of the number space only.)
 
-- sends `$A E5 00 00`; window 10; advisory, reading U-23
+- sends `$A E5 00 00`; window 10; advisory, needs `read CV32 back: the
+  pointer holds 0`, reading U-23
 - expects ch2 `{DG}*{SYM:0,$C1}{DG}*`
 - RCN-225 2.1: the page selected with CV31 = 0 and CV32 = 0 corresponds
   to CVs 1 to 256
 - RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
   in a later cutout
 
+**paging-window-13** CV31 before the restore: a first read, to take in a
+late reply (Not judged. A POM value may come late, in the window of the
+next read. This read takes in a late value of an earlier read, so that
+the read after it can only show this CV.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**paging-window-15** CV31 before the restore, read again: still its
+original value (The read before this one is of the same CV, so the value
+seen here is this CV's, late or not. When it is the original value the
+write back is not sent, which is the case on a decoder with a fixed page
+pointer (RCN-225 2.1). In every other case, another value, ACK then NACK
+or no reply, the write back is sent.)
+
+- sends `$A E4 1E 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **paging-window-09** write CV31 back: answered with its original value
 
-- sends `$A EC 1E $P31` x2; window 10; mandatory, always
+- sends `$A EC 1E $P31` x2; window 10; mandatory, always, unless `CV31
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P31}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value
 
+**paging-window-14** CV32 before the restore: a first read, to take in a
+late reply (Not judged. A POM value may come late, in the window of the
+next read. This read takes in a late value of an earlier read, so that
+the read after it can only show this CV.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
+**paging-window-16** CV32 before the restore, read again: still its
+original value (The read before this one is of the same CV, so the value
+seen here is this CV's, late or not. When it is the original value the
+write back is not sent, which is the case on a decoder with a fixed page
+pointer (RCN-225 2.1). In every other case, another value, ACK then NACK
+or no reply, the write back is sent.)
+
+- sends `$A E4 1F 00`; window 10; optional, always
+- expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
+- RCN-217 5.1.1: a POM read is answered with ID 0 and the value, perhaps
+  in a later cutout
+
 **paging-window-10** write CV32 back: answered with its original value
 
-- sends `$A EC 1F $P32` x2; window 10; mandatory, always
+- sends `$A EC 1F $P32` x2; window 10; mandatory, always, unless `CV32
+  before the restore, read again: still its original value`
 - expects ch2 `{DG}*{SYM:0,$P32}{DG}*`
 - RCN-217 5.1.2: a POM write is answered with the value after the write,
   and only with the new value

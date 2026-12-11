@@ -171,7 +171,7 @@ person to check (`../running.md` says what the author uses it for).
 A step has an `id`, a `name`, an optional `send`, an `expect`, a
 `cutout_window`, a list of `cites` and a `level`, with an optional
 `capture`, `always`, `cutouts_after`, `power_cut_ms`, `uncertainty`,
-`needs`, `note` and `feature`. A step's `feature` names a feature
+`needs`, `unless`, `note` and `feature`. A step's `feature` names a feature
 other than the scenario's, for a step inside a DCC-A scenario that
 tests POM, for example ("Features", below).
 
@@ -304,13 +304,39 @@ that would pass trivially otherwise: a watch for "no CV-Auto datagram
 after XF3 off" says nothing on a decoder that never sent one, so it
 needs the step that saw the stream.
 
+`unless` is the mirror of `needs`: it names an earlier step of the
+same scenario, and the step is `NOT_RUN` (reason `unless`) when that
+one passed. It is for a step that only has work to do when an
+earlier check did not pass. The step's own verdict decides, not a
+pass on a retry, so a check that needed a retry leaves the step to
+run. A step may carry both `needs` and `unless`.
+
 `always: true` marks a step that runs even after an earlier step
 stopped the scenario, with an `ERROR` or a failed capture: it is for
 putting back what the scenario changed. An always step that needs a
 value the scenario never captured is itself `NOT_RUN`, and no step
 runs on a decoder whose profile does not meet `config`. A scenario
 that writes a CV reads it first with a capture and ends with always
-steps that write the original back and read it again.
+steps that write the original back. Some scenarios then read the CV
+again.
+
+A restore may be preceded by an always step that reads the CV and
+expects the original value, with the restore write `unless` that
+read. A CV the scenario never changed is then not written: on a
+decoder whose page pointer is fixed (RCN-225 2.1), the pointer
+writes are refused, the pointer still holds its original value, and
+no write is sent to put it back. In every other case, another value,
+ACK then NACK or no reply, the read does not pass and the write is
+sent, so a doubt always ends in a write.
+
+That read is the second of two reads of the same CV. A POM value
+may come late, in the window of the next read, which is why a
+capture is read twice. A single read after a read of another CV
+could show that other CV's value, and where that value equals the
+original the write would be left out wrongly. The first read is
+therefore sent only to take in a late value: its pattern is
+`{DG}*`, which any reply matches, so it is not judged. The read
+after it can then only show the CV itself, late or not.
 
 ## The $ parameters
 
@@ -417,7 +443,7 @@ one verdict.
 | `ABSENT` | The same for an optional step: the decoder does not offer the feature |
 | `NO_REPLY` | Bytes were expected and every cutout was silent, or no cutout was seen at all |
 | `ERROR` | The controller refused the packet, or the station reported no cutout for it; the scenario stops |
-| `NOT_RUN` | An earlier step this one depends on failed, or the decoder profile lacks a value or fact the scenario needs |
+| `NOT_RUN` | An earlier step this one depends on failed, an earlier check named in `unless` passed, or the decoder profile lacks a value or fact the scenario needs |
 
 A silence check is written with both patterns empty and `match: all`,
 so that one silent cutout among several does not hide a reply in the
@@ -492,7 +518,10 @@ If an `always` step still has not passed after its retries, the
 runner prints a warning at once, and the summary lists the step under
 `restore_unconfirmed` and repeats the warning: the decoder may be
 left with the value the scenario wrote, and must be checked by hand
-before the next run.
+before the next run. A check read that another step names in
+`unless` is not a restore and raises no warning: when it does not
+pass, the restore write after it is sent and is judged instead. A
+restore that is `NOT_RUN` raises no warning either.
 
 A retry can draw a late reply into the next step's window, as any
 read can. The confirming second read before a write (`capture`,

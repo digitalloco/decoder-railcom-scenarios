@@ -1,12 +1,12 @@
 {
   "$schema": "../../../schema/scenario.schema.json",
   "name": "pom-short-form-single-copy",
-  "description": "One copy of the short-form write of CV31 and CV32 must not change them: RCN-214 says the pair writes need two identical packets like the long form. CV31 and CV32 are read before and after and always written back.",
+  "description": "One copy of the short-form write of CV31 and CV32 must not change them: RCN-214 says the pair writes need two identical packets like the long form. CV31 and CV32 are read before and after and written back unless they still hold their original values.",
   "feature": "pom",
   "depth": "light",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "The single copy writes CV31 = 0, CV32 = 254, the capability page pointer, which is harmless if it did take. If the pointer already holds 0 and 254 the vector proves nothing. CV31 and CV32 are read twice first and always written back with two ordinary POM writes, even after a failed step; if either cannot be read, nothing is written.",
+  "notes": "The single copy writes CV31 = 0, CV32 = 254, the capability page pointer, which is harmless if it did take. If the pointer already holds 0 and 254 the vector proves nothing. CV31 and CV32 are read twice first and written back with two ordinary POM writes, even after a failed step, unless the second of two reads just before the write shows the original value still there; if either cannot be read, nothing is written.",
   "steps": [
     {
       "id": "pom-short-form-single-copy-01",
@@ -164,6 +164,50 @@
       "level": "mandatory"
     },
     {
+      "id": "pom-short-form-single-copy-10",
+      "name": "CV31 before the restore: a first read, to take in a late reply",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "Not judged. A POM value may come late, in the window of the next read. This read takes in a late value of an earlier read, so that the read after it can only show this CV."
+    },
+    {
+      "id": "pom-short-form-single-copy-12",
+      "name": "CV31 before the restore, read again: still its original value",
+      "send": {
+        "packet": "$A E4 1E 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P31}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "The read before this one is of the same CV, so the value seen here is this CV's, late or not. When it is the original value the write back is not sent, which is the case on a decoder with a fixed page pointer (RCN-225 2.1). In every other case, another value, ACK then NACK or no reply, the write back is sent."
+    },
+    {
       "id": "pom-short-form-single-copy-08",
       "name": "write CV31 back: answered with its original value",
       "send": {
@@ -182,7 +226,52 @@
         }
       ],
       "level": "mandatory",
-      "always": true
+      "always": true,
+      "unless": "CV31 before the restore, read again: still its original value"
+    },
+    {
+      "id": "pom-short-form-single-copy-11",
+      "name": "CV32 before the restore: a first read, to take in a late reply",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "Not judged. A POM value may come late, in the window of the next read. This read takes in a late value of an earlier read, so that the read after it can only show this CV."
+    },
+    {
+      "id": "pom-short-form-single-copy-13",
+      "name": "CV32 before the restore, read again: still its original value",
+      "send": {
+        "packet": "$A E4 1F 00",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*{SYM:0,$P32}{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.1.1",
+          "item": "a POM read is answered with ID 0 and the value, perhaps in a later cutout"
+        }
+      ],
+      "level": "optional",
+      "always": true,
+      "note": "The read before this one is of the same CV, so the value seen here is this CV's, late or not. When it is the original value the write back is not sent, which is the case on a decoder with a fixed page pointer (RCN-225 2.1). In every other case, another value, ACK then NACK or no reply, the write back is sent."
     },
     {
       "id": "pom-short-form-single-copy-09",
@@ -203,7 +292,8 @@
         }
       ],
       "level": "mandatory",
-      "always": true
+      "always": true,
+      "unless": "CV32 before the restore, read again: still its original value"
     }
   ]
 }

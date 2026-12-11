@@ -683,6 +683,16 @@ def run_scenario(
                     why = f"needs {step.needs!r}, which was {needed.verdict}"
                     add(StepResult(step, NOT_RUN, detail=why))
                     continue
+            if step.unless is not None:
+                # A step with nothing to do once another passed, such as
+                # a restore write after a read that shows the original
+                # value. The step's own verdict counts, not a pass on a
+                # retry: a doubt ends in the step being run.
+                check_res = next(r for r in results if r.step.name == step.unless)
+                if check_res.verdict == PASS:
+                    why = f"unless {step.unless!r}, which passed"
+                    add(StepResult(step, NOT_RUN, detail=why))
+                    continue
             values = params.values()
             sent = None
             seen: Sent | None = None
@@ -821,8 +831,9 @@ def run_scenario(
             interrupted = True
             blocked = blocked or "interrupted by the user"
             add(StepResult(step, NOT_RUN, detail="interrupted by the user"))
+    checks = {s.unless for s in sc.steps if s.unless is not None}
     for res in results:
-        if unconfirmed_restore(res):
+        if unconfirmed_restore(res, checks):
             out.line(
                 f"  WARNING: restore not confirmed, the decoder may be left changed: {res.step.name}"
             )
@@ -851,18 +862,25 @@ def captured_values(kind: str, name: str, c: Cutout) -> dict[str, str]:
     return {f"{name}F": f"{state[0]:02X}", f"{name}C": f"{state[1]:03X}"}
 
 
-def unconfirmed_restore(res: StepResult) -> bool:
+def unconfirmed_restore(res: StepResult, checks: set[str] | None = None) -> bool:
     """An always step that ran and passed neither on its own send nor on
-    a retry: what it was to put back may not be back."""
+    a retry: what it was to put back may not be back. A step named in
+    another step's `unless` (in `checks`) is a check, not a restore: when
+    it does not pass, the step after it does the putting back and is
+    judged on its own."""
+    if checks and res.step.name in checks:
+        return False
     return res.step.always and res.verdict != NOT_RUN and res.answer() is None
 
 
 def not_run_reason(detail: str) -> str:
-    """Why a step was not run, in four kinds, for the summary."""
+    """Why a step was not run, in five kinds, for the summary."""
     if "profile" in detail:
         return "profile"  # a value or fact the profile does not give
     if detail.startswith("needs "):
         return "needs"  # the step it builds on did not pass
+    if detail.startswith("unless "):
+        return "unless"  # a check passed, so the step had nothing to do
     if detail.startswith(("no ID15", "no cv value")):
         return "not offered"  # the scenario's opening reply never came
     return "earlier step"
@@ -959,6 +977,9 @@ def summarise(
     unrestored: list[dict[str, str]] = []
     readings: dict[str, list[dict[str, Any]]] = {}
     for sc in scenarios:
+        # The always steps that only decide whether a restore is needed
+        # (named in another step's unless) are not restores themselves.
+        checks = {st["unless"] for st in sc["steps"] if st.get("unless")}
         for st in sc["steps"]:
             u = st.get("uncertainty")
             if u is not None and st["verdict"] not in (NOT_RUN, ERROR):
@@ -987,6 +1008,7 @@ def summarise(
             row["invariants"] = row.get("invariants", 0) + invariants
             if (
                 st.get("always")
+                and st["name"] not in checks
                 and st["verdict"] != NOT_RUN
                 and not (st["verdict"] == PASS or passed)
             ):
@@ -1161,6 +1183,7 @@ def step_json(res: StepResult) -> dict[str, Any]:
         "expects_reply": res.expects_reply,
         "level": s.level,
         "always": s.always,
+        "unless": s.unless,
         "power_cut_ms": s.power_cut_ms,
         "uncertainty": None if s.uncertainty is None else vars(s.uncertainty),
         "cites": [vars(c) for c in s.cites],
@@ -1370,7 +1393,7 @@ def run_suite(
     report.line(f"seed {seed:08X}")
     maker, uid = _parse_did(dec.did) if dec.did else (None, None)
     run: dict[str, Any] = {
-        "format": "decoder-railcom-scenarios/13",
+        "format": "decoder-railcom-scenarios/14",
         "layer": layer,
         "date": now.isoformat(timespec="seconds"),
         "harness": version(),
