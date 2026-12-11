@@ -69,11 +69,11 @@ scenario cite the clause. The requirement table with the gaps is
 | 5.1.1 | `capability-page-pom` (10), `dcca-assign-boundaries` (3), `dcca-assign-long-address`, `dcca-assign-reserved-mode` (8), `dcca-changecount` (2), `missing-cv` (4), `paging-window` (12), `pom-bit-verify`, `pom-id0-late` (3), `pom-on-id12`, `pom-railcom-block` (14), `pom-read` (5), `pom-readonly-write` (10), `pom-short-form-single-copy` (8), `pom-write-benign` (5), `pom-write-interrupted` (4), `pom-write-single-copy` (4), `xpom-block`, `xpom-write-benign` (4) |
 | 5.1.2 | `capability-page-pom` (5), `ch1-dynamic-resume`, `dcca-changecount` (2), `paging-window` (4), `pom-railcom-block` (4), `pom-readonly-write` (6), `pom-short-form-single-copy` (2), `pom-write-benign` (2), `pom-write-interrupted` (2), `pom-write-single-copy` (2), `xpom-write-benign` |
 | 5.1.3 | `ch1-dynamic-resume`, `pom-write-benign` |
-| 5.2 | `ch1-address-alternation` (4), `ch1-dynamic-resume`, `dcca-address-sweep`, `dcca-assign-boundaries` (7), `dcca-assign-long-address` (2), `dcca-assign-reserved` (3), `dcca-assign-temporary-cvs`, `dcca-logon-assign`, `dcca-park-address-zero`, `identify`, `stored-session` |
+| 5.2 | `ch1-address-alternation` (4), `ch1-dynamic-resume`, `dcca-address-sweep` (2), `dcca-assign-boundaries` (7), `dcca-assign-long-address` (2), `dcca-assign-reserved` (3), `dcca-assign-temporary-cvs`, `dcca-logon-assign`, `dcca-park-address-zero`, `identify`, `stored-session` |
 | 5.2.1 | `ch1-dynamic-resume` (3) |
 | 5.2.2 | `ch1-id3-info` |
 | 5.2.2, Table 5 | `ch1-id3-info` |
-| 5.2.3 | `silence-other-addresses`, `track-search` (3) |
+| 5.2.3 | `silence-other-addresses`, `track-search` (4) |
 | 5.2.4 | `long-address-zero` |
 | 5.2, Table 11 | `dcca-address-sweep` (254), `dcca-assign-boundaries` (3), `dcca-assign-long-address` (3) |
 | 5.3.1 | `xf1-location` |

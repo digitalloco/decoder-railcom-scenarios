@@ -1,8 +1,9 @@
 """Run scenarios against a real decoder through a command station.
 
 For each step: mark the controller's cutout stream, send the packet,
-read forward until the packet's own cutout, take the cutouts after it
-to the same address, expand the macros, match, check every cutout in
+feed the speed packets its window needs (Feeder), read forward until
+the packet's own cutout, take the cutouts after it to the same
+address, expand the macros, match, check every cutout in
 the window against the invariants, record. Writes a results JSON and
 a vectors file per run (docs/reference/output-formats.md). The controller and
 the decoder profile come from decoder-railcom.toml, overridden by the
@@ -85,9 +86,13 @@ PER_CUTOUT_S = 0.3
 # sent one and has no match yet is watched on until this long after its
 # packet's cutout was seen, whatever its cutout_window.
 REPLY_TIME_S = 0.5
-# The shortest time between two refresh packets the runner itself sends
-# to an address the station does not refresh (reply_refresh, below).
-REFRESH_GAP_S = 0.05
+# The runner sends the whole packet stream itself (Feeder, below): the
+# station adds only idle packets when the host has nothing queued.
+IDLE_PACKET = bytes([0xFF, 0x00])
+# Speed packets the runner keeps ahead of the cutouts it has read.
+FEED_AHEAD = 4
+# Speed packets owed at a time while a CV read or write awaits its reply.
+REPLY_BATCH = 4
 
 
 @dataclass
@@ -401,10 +406,94 @@ class Interrupted(Exception):
         self.results = results
 
 
+class Feeder:
+    """The speed packets that fill a step's window.
+
+    A step is judged on the cutouts after packets to its address, and
+    most steps send fewer copies than their window holds. The runner
+    then sends speed packets to the address itself, each with an idle
+    packet before it, so that two packets to the decoder never go out
+    back to back (RCN-211 6 asks a decoder to take packets to its
+    address that are at least 5 ms apart). The count is fixed by the
+    step; only the reply-time rule adds to it.
+
+    A speed packet is in flight from when it is sent until the stream
+    has read its cutout: `in_flight` counts those whose cutouts have
+    not come in from the station, `buffered` those that have come in
+    and wait in the stream's buffer. No clock is read here: what is
+    sent depends only on the cutouts read, so a replay of a wire log
+    sends the same lines."""
+
+    def __init__(self, ctl: Controller) -> None:
+        self.ctl = ctl
+        # The speed packet for the step, or None for an address that is
+        # not a vehicle's, which is never fed.
+        self.speed: bytes | None = None
+        self.owed = 0  # speed packets the window still needs
+        self.in_flight = 0  # sent; their cutouts not yet from the station
+        self.buffered = 0  # speed packet cutouts in the stream's buffer
+        # Copies of the step's own packet not yet come in, when that
+        # packet is the speed packet itself: they come before the fed
+        # ones and are not counted as fed. Any other own packet cannot
+        # be taken for a fed one, and every step ends with no fed packet
+        # in flight (Stream.settle), so none is left from the step before.
+        self.own_left = 0
+
+    def start(self, sent: bytes, copies: int, spd: bytes, window: int) -> None:
+        """Feed a step that sent `copies` of `sent` with a window of
+        `window` cutouts: the window less the copies, to the address of
+        `sent`, unless that is not a vehicle address."""
+        self.in_flight = 0
+        if packet_kind(sent) == "vehicle":
+            self.speed = address_bytes(sent) + spd
+            self.owed = max(0, window - copies)
+        else:
+            self.speed = None
+            self.owed = 0
+        self.own_left = copies if sent == self.speed else 0
+        self.top_up()
+
+    def ahead(self) -> int:
+        """Speed packets sent whose cutouts the stream has not read."""
+        return self.in_flight + self.buffered
+
+    def arrived(self, got: list[Cutout]) -> None:
+        """Count the speed packets whose cutouts have come in."""
+        for c in got:
+            if c.packet != self.speed:
+                continue
+            self.buffered += 1
+            if self.own_left:
+                self.own_left -= 1  # the step's own speed packet
+            else:
+                self.in_flight = max(0, self.in_flight - 1)
+
+    def top_up(self) -> None:
+        """Send idle and speed pairs while the window is owed packets
+        and fewer than FEED_AHEAD are in flight."""
+        if self.speed is None:
+            return
+        while self.owed > 0 and self.ahead() < FEED_AHEAD:
+            # A refused packet leaves the window to fill as it can. The
+            # step is then judged on what came, and the scenario's
+            # always steps still run, which an exception would prevent.
+            try:
+                self.ctl.send(IDLE_PACKET, 1)
+                self.ctl.send(self.speed, 1)
+            except LinkLost:
+                raise
+            except ControllerError:
+                self.owed = 0
+                return
+            self.owed -= 1
+            self.in_flight += 1
+
+
 class Stream:
     """A cursor over the controller's cutouts with a read-ahead buffer,
     so that a cutout read while looking for the sent packet is not lost
-    to the window that follows it."""
+    to the window that follows it. The stream's Feeder sends the speed
+    packets that fill a window."""
 
     def __init__(
         self,
@@ -419,17 +508,21 @@ class Stream:
         # a front end can show progress inside a long step.
         self.progress = progress
         self.clock = clock_of(ctl)
-        self._refreshed = 0.0  # when the last refresh packet was sent
+        self.feeder = Feeder(ctl)
 
     def next(self, deadline: float) -> Cutout | None:
         while not self.buffer:
             if self.clock.monotonic() >= deadline:
                 return None
             got, self.cursor = self.ctl.cutouts(self.cursor)
+            self.feeder.arrived(got)
             self.buffer.extend(got)
             if not got:
                 self.clock.sleep(0.05)
-        return self.buffer.pop(0)
+        c = self.buffer.pop(0)
+        if c.packet == self.feeder.speed:
+            self.feeder.buffered -= 1
+        return c
 
     def find_sent(self, packet: bytes) -> bool:
         """Read up to the sent packet's own cutout, which stays unread:
@@ -437,57 +530,55 @@ class Stream:
         deadline = self.clock.monotonic() + SEND_TIMEOUT_S
         while (c := self.next(deadline)) is not None:
             if c.packet == packet:
-                self.buffer.insert(0, c)
+                self.rewind([c])
                 return True
         return False
 
-    def _refresh(self, refresh: Callable[[], None] | None) -> None:
-        """Send one refresh packet if one is due: nothing is waiting to
-        be read and the last one went at least REFRESH_GAP_S ago."""
-        if refresh is None or self.buffer:
-            return
-        now = self.clock.monotonic()
-        if now - self._refreshed >= REFRESH_GAP_S:
-            self._refreshed = now
-            refresh()
+    def feed(self, sent: bytes, copies: int, spd: bytes, window: int) -> None:
+        """Start feeding the window of a step that has just sent
+        `copies` of `sent`; called before find_sent, so that the first
+        pairs queue behind the step's own packet."""
+        self.feeder.start(sent, copies, spd, window)
 
-    def window(
-        self,
-        addr: int,
-        want: int,
-        vehicle: bool = False,
-        refresh: Callable[[], None] | None = None,
-    ) -> list[Cutout]:
+    def feed_rest(self, addr: int, want: int, vehicle: bool) -> None:
+        """Feed the window of a step without a send: what the window
+        lacks after the wanted cutouts already in the buffer and the
+        speed packets whose cutouts have not yet come in. The speed
+        packet stays the one to the address the scenario last sent to."""
+        have = sum(1 for c in self.buffer if _wanted(c, addr, vehicle))
+        self.feeder.owed = max(0, want - have - self.feeder.in_flight)
+        self.feeder.top_up()
+
+    def window(self, addr: int, want: int, vehicle: bool = False) -> list[Cutout]:
         """The next `want` cutouts after packets to addr, or, with
         `vehicle`, after packets to any vehicle address: channel 1
         alternates over every vehicle packet (RCN-217 5.2), not only
-        those to the decoder's own address. `refresh` sends a packet to
-        addr; it is called while the window fills, for an address the
-        station does not refresh itself."""
+        those to the decoder's own address. The feeder tops up before
+        each read; the time limit stays as a safeguard."""
         deadline = self.clock.monotonic() + CUTOUT_TIMEOUT_S + PER_CUTOUT_S * want
         out: list[Cutout] = []
         while len(out) < want:
-            self._refresh(refresh)
+            self.feeder.top_up()
             c = self.next(deadline)
             if c is None:
                 break
-            if vehicle:
-                wanted = packet_kind(c.packet) == "vehicle"
-            else:
-                wanted = address_of(c.packet) == addr
-            if wanted:
+            if _wanted(c, addr, vehicle):
                 out.append(c)
                 if self.progress is not None:
                     self.progress(len(out), want)
         return out
 
-    def next_to(
-        self, addr: int, end: float, refresh: Callable[[], None] | None = None
-    ) -> Cutout | None:
+    def next_to(self, addr: int, end: float, batches: bool = False) -> Cutout | None:
         """The next cutout after a packet to addr that arrives before
-        the time `end` (on the stream's clock), or None."""
+        the time `end` (on the stream's clock), or None. With
+        `batches`, REPLY_BATCH more speed packets are owed each time
+        none is owed and none is in flight, so that the decoder stays
+        addressed while a CV reply is awaited (RCN-217 5.1.1)."""
         while self.clock.monotonic() < end:
-            self._refresh(refresh)
+            fed = self.feeder
+            if batches and fed.owed == 0 and fed.ahead() == 0:
+                fed.owed = REPLY_BATCH
+            fed.top_up()
             c = self.next(end)
             if c is None:
                 return None
@@ -495,9 +586,34 @@ class Stream:
                 return c
         return None
 
+    def settle(self) -> None:
+        """Take in the cutouts of the speed packets still in flight, so
+        that a step ends with none of its packets outstanding. Without
+        this, a packet left from the reply-time batches could be taken
+        for the own packet of a next step that sends the speed packet
+        itself. The cutouts stay in the buffer for a step that only
+        watches. Nothing more is sent."""
+        self.feeder.owed = 0
+        deadline = self.clock.monotonic() + SEND_TIMEOUT_S
+        while self.feeder.in_flight and self.clock.monotonic() < deadline:
+            got, self.cursor = self.ctl.cutouts(self.cursor)
+            self.feeder.arrived(got)
+            self.buffer.extend(got)
+            if not got:
+                self.clock.sleep(0.05)
+
     def rewind(self, unread: list[Cutout]) -> None:
-        """Hand back the cutouts a step did not use."""
+        """Hand back cutouts that were read and not used."""
         self.buffer[:0] = unread
+        self.feeder.buffered += sum(1 for c in unread if c.packet == self.feeder.speed)
+
+
+def _wanted(c: Cutout, addr: int, vehicle: bool) -> bool:
+    """Whether a cutout counts in a window: after a packet to addr, or
+    with `vehicle` after a packet to any vehicle address."""
+    if vehicle:
+        return packet_kind(c.packet) == "vehicle"
+    return address_of(c.packet) == addr
 
 
 def unmet(sc: Scenario, facts: dict[str, Any]) -> str:
@@ -514,39 +630,11 @@ def unmet(sc: Scenario, facts: dict[str, Any]) -> str:
 @dataclass(frozen=True)
 class Sent:
     """What watch() must know about the packet a step sent, for the
-    reply-time rule: the packet, when its own cutout was seen
-    (on the controller's clock), and the run address, which the station refreshes
-    itself."""
+    reply-time rule: the packet, and when its own cutout was seen (on
+    the controller's clock)."""
 
     packet: bytes
     seen_at: float
-    run_address: int
-
-
-def reply_refresh(
-    stream: Stream, sent: Sent, values: dict[str, str]
-) -> Callable[[], None] | None:
-    """The refresh for a CV read or write sent to an address other than
-    the run address: RCN-217 5.1.1 has the station address the decoder
-    regularly so that it can answer, and the station's own refresh goes
-    to the run address only. The packet is the run's speed packet to
-    the address the step sent to. None when no refresh is needed."""
-    if address_of(sent.packet) == sent.run_address:
-        return None
-    packet = address_bytes(sent.packet) + parse_hex(values["SPD"])
-
-    def refresh() -> None:
-        # A refused refresh leaves the window to fill as it can. The step
-        # is then judged on what came, and the scenario's always steps
-        # still run, which an exception here would prevent.
-        try:
-            stream.ctl.send(packet, 1)
-        except LinkLost:
-            raise
-        except ControllerError:
-            pass
-
-    return refresh
 
 
 def watch(
@@ -560,32 +648,39 @@ def watch(
     """Read the step's window from the stream, judge it, check the
     invariants, and hand back the cutouts it did not use.
 
+    A step without a send (`sent` None) is fed what its window lacks;
+    a step with one was fed when it was sent (Stream.feed).
+
     The reply-time rule: when the step sent a CV read or write and any
     one matching cutout passes it (not `match: all`), the decoder has
-    REPLY_TIME_S to answer. The window is then read with a refresh if
-    the address needs one, and a step that expected bytes and has no
-    match is watched on until that time has passed. A step with an
-    `uncertainty` is left alone: it records in which cutout a reply
-    came, so its window is part of the question."""
+    REPLY_TIME_S to answer. A step that expected bytes and has no match
+    is then watched on until that time has passed, and fed speed
+    packets in batches meanwhile. A step with an `uncertainty` is left
+    alone: it records in which cutout a reply came, so its window is
+    part of the question."""
     timed = (
         sent is not None
         and not step.expect.match_all
         and step.uncertainty is None
         and (is_cv_read(sent.packet) or is_cv_write(sent.packet))
     )
-    refresh = reply_refresh(stream, sent, values) if timed and sent else None
-    window = stream.window(
-        addr, step.cutout_window, step.cutouts_after == "vehicle", refresh
-    )
+    vehicle = step.cutouts_after == "vehicle"
+    if sent is None:
+        stream.feed_rest(addr, step.cutout_window, vehicle)
+    window = stream.window(addr, step.cutout_window, vehicle)
     res = judge(step, values, window, decoder)
     if timed and sent and res.expects_reply:
         end = sent.seen_at + REPLY_TIME_S
+        # TODO - EFFICIENCY: each late cutout judges the whole window
+        # again, so this loop is quadratic in the cutouts read. The
+        # loop is bounded by REPLY_TIME_S, a few dozen cutouts.
         while res.verdict != PASS:
-            late = stream.next_to(addr, end, refresh)
+            late = stream.next_to(addr, end, batches=True)
             if late is None:
                 break
             window.append(late)
             res = judge(step, values, window, decoder)
+    stream.settle()
     res.findings = [
         (k, f) for k, c in enumerate(res.cutouts, start=1) for f in check(c)
     ]
@@ -600,7 +695,6 @@ def retry_send(
     addr: int,
     decoder: str,
     retry: config.Retry,
-    run_address: int,
     progress: Callable[[int, int], None] | None = None,
 ) -> Stream | None:
     """Send a CV read, or a restore write, that drew no matching reply
@@ -615,13 +709,15 @@ def retry_send(
         stream = Stream(ctl, ctl.mark(), progress)
         try:
             ctl.send(sent, retry.repeat)
+            spd = parse_hex(values["SPD"])
+            stream.feed(sent, retry.repeat, spd, res.step.cutout_window)
         except LinkLost:
             raise
         except ControllerError as e:
             res.retries.append(StepResult(res.step, ERROR, sent, detail=str(e)))
             break
         if stream.find_sent(sent):
-            seen = Sent(sent, clock_of(ctl).monotonic(), run_address)
+            seen = Sent(sent, clock_of(ctl).monotonic())
             again = watch(stream, res.step, values, addr, decoder, seen)
         else:
             why = f"the station reported no cutout for packet {hex_text(sent)}"
@@ -723,6 +819,12 @@ def run_scenario(
                         clock_of(ctl).sleep(power_up_s)
                     stream = Stream(ctl, ctl.mark(), out.progress)
                     ctl.send(sent, step.send.repeat)
+                    stream.feed(
+                        sent,
+                        step.send.repeat,
+                        parse_hex(values["SPD"]),
+                        step.cutout_window,
+                    )
                 except LinkLost:
                     raise
                 except ControllerError as e:
@@ -734,7 +836,7 @@ def run_scenario(
                     blocked = blocked or why
                     add(StepResult(step, ERROR, sent=sent, detail=why))
                     continue
-                seen = Sent(sent, clock_of(ctl).monotonic(), params.address)
+                seen = Sent(sent, clock_of(ctl).monotonic())
             assert stream is not None  # load() makes step 1 send
             res = watch(stream, step, values, addr, sc.decoder, seen)
             res.sent = sent
@@ -755,7 +857,6 @@ def run_scenario(
                         addr,
                         sc.decoder,
                         retry,
-                        params.address,
                         out.progress,
                     )
                     or stream
@@ -1243,13 +1344,6 @@ def _parse_did(text: str) -> tuple[int, int]:
     return int(maker, 16), int(uid, 16)
 
 
-def _parse_drive(text: str) -> tuple[int, int] | None:
-    if text.lower() == "none":
-        return None
-    addr, _, speed = text.partition(":")
-    return int(addr), int(speed)
-
-
 def resummarise(paths: list[Path], website_row: bool = False) -> int:
     """Summarise recorded results files together, for one decoder.
     Steps recorded before results format 4 get their feature and
@@ -1574,11 +1668,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--controller", choices=DRIVERS, default=None)
     p.add_argument("--host", default=None)
     p.add_argument("--port", type=int, default=None)
-    p.add_argument(
-        "--drive",
-        default=None,
-        help="ADDR:SPEED the controller keeps running, or none (default 3:20)",
-    )
     p.add_argument("--address", type=int, default=None, help="vehicle decoder address")
     p.add_argument("--maker", default=None, help="decoder maker, for the results")
     p.add_argument("--model", default=None)
@@ -1624,7 +1713,6 @@ def main(argv: list[str] | None = None) -> int:
     driver = a.controller or ctl_cfg.driver
     host = a.host or ctl_cfg.host
     port = a.port or ctl_cfg.port
-    drive = _parse_drive(a.drive or ctl_cfg.drive)
     address = a.address or dec.address
     maker_name = a.maker or dec.maker
     model = a.model or dec.model
@@ -1668,7 +1756,7 @@ def main(argv: list[str] | None = None) -> int:
         wire.note(f"controller {driver} {host} {port}")
         wire.note(settings_note(dec, retry, seed, [sc.name for sc in scenarios]))
         try:
-            ctl = open_controller(driver, host, port, drive, wire)
+            ctl = open_controller(driver, host, port, wire)
         except ControllerError as e:
             print(f"controller: {e}", file=sys.stderr)
             return 2

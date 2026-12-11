@@ -45,7 +45,7 @@ REPLY_S = 3.0
 # HELLO is sent again once if the station does not answer in time.
 HELLO_TRIES = 2
 HELLO_WAIT_S = 1.5
-# A station pushes a record for every cutout, its background packet's
+# A station pushes a record for every cutout, its idle packets'
 # included, so none at all for this long means it is not pushing.
 FIRST_RECORD_S = 3.0
 # After ERR SEND BUSY the command goes again after the next record,
@@ -168,14 +168,6 @@ def parse_record(line: str) -> tuple[int, Cutout]:
     return seq, Cutout(packet[:-1], ch1, ch2, "F" in f[6])
 
 
-def speed_packet(addr: int, speed: int) -> bytes:
-    """128-step forward speed to a short or long address, without the
-    XOR byte; the IDLE line appends it."""
-    long = bytes([0xC0 | (addr >> 8), addr & 0xFF])
-    head = bytes([addr]) if addr <= 127 else long
-    return head + bytes([0x3F, 0x80 | speed])
-
-
 class NotedClock:
     """The host's clock, with every reading noted in the wire log as
     `clock <us>` on the log's own scale, so that a replay can give the
@@ -199,11 +191,9 @@ class TestStation:
     def __init__(
         self,
         link: Link,
-        drive: tuple[int, int] | None = (3, 20),
         wire: WireLog | None = None,
     ) -> None:
         self.link = link
-        self.drive = drive
         self.wire = wire if wire is not None else WireLog(None)
         # The replay link's clock, or the host's with every reading
         # noted; and the replay's record of each call, or None.
@@ -342,11 +332,9 @@ class TestStation:
         raise self._fail(f"no answer to HELLO after {tries} tries")
 
     def _background(self) -> None:
-        if self.drive is None:
-            self._command("IDLE -")
-        else:
-            packet = speed_packet(*self.drive)
-            self._command(f"IDLE {_with_xor(packet)}")
+        """The idle packet as the station's background: the runner
+        sends every other packet itself."""
+        self._command("IDLE -")
 
     # -- the Controller interface --
 

@@ -51,7 +51,8 @@ of the open test-station protocol (`docs/test-station-protocol.md`)
 over TCP instead of a KLUG: a host name or address, with the TCP port
 after a colon (2561 if none is given). The station must push a `C`
 line for every cutout and must not put packets of its own on the
-track besides the background packet the script sets. Everything
+track besides idle packets: the script makes the idle packet the
+station's background and sends every other packet itself. Everything
 else is the same as with a KLUG, and the run folder also holds
 `wire.log`, every line to and from the station, from the first
 `HELLO` on. A run that stops before the decoder is identified still
@@ -84,25 +85,22 @@ on macOS, on Windows 11 and on Ubuntu 26.04, the last two on ARM.
 The runner needs a command station that sends any DCC packet on
 request, and a RailCom receiver that reports the raw bytes of channel
 1 and channel 2 for every cutout, silent cutouts included. There are
-three drivers. The first drives a ZIMO KLUG, ZIMO's USB
+two drivers. The first drives a ZIMO KLUG, ZIMO's USB
 decoder-loading tool, as sold, through its published `DCC_EIN`
 serial protocol: any KLUG with a decoder in one of its sockets can
 run every scenario here (`docs/reference/controllers.md`). The KLUG was chosen
 only because it was the first simple off-the-shelf device found that
 could run the tests. Future scenarios on
 cutout timing or bad bits will need another station. The second
-driver talks to a DCC-EX EX-CSB1 over TCP. That station runs the
-DCC-EX development line with a small hand-built RailCom receiver
-card, described at <https://digitalloco.com/csb1-railcom-reader/>,
-and the author's public RailCom reader branches; one small
-change, a repeat count for raw packets, is still only on the
-author's bench build (`docs/reference/controllers.md`). The third driver talks
-to any test station that speaks the open test-station protocol,
-`docs/test-station-protocol.md`, over TCP; the
+driver talks to any test station that speaks the open test-station
+protocol, `docs/test-station-protocol.md`, over TCP; the
 protocol is a draft, written so that a station builder can offer it
-alongside a station's own interface. As far as the author has found, a
-Z21, a BiDiB system or an ECoS reports decoded addresses and CV
-values, not the raw bytes of each cutout; a correction is welcome.
+alongside a station's own interface. A DCC-EX EX-CSB1 with a small
+hand-built RailCom receiver card, described at
+<https://digitalloco.com/csb1-railcom-reader/>, and a bench firmware
+change runs the scenarios through this protocol. As far as the
+author has found, a Z21, a BiDiB system or an ECoS reports decoded
+addresses and CV values, not the raw bytes of each cutout; a correction is welcome.
 The author would welcome details of other controllers that could
 run these tests, and also of controllers that can send DCC as direct
 bit sequences rather than byte sequences, to allow tests with illegal
@@ -154,22 +152,23 @@ on, such as CV28 bit 4 (`docs/reference/scenario-format.md`, "The file").
 `decoder-railcom.example.toml` explains every key. `--decoder NAME` picks
 a profile when there are several. The command line overrides the
 station keys (`--controller`, which is the file's `driver` key,
-`--host`, `--port`, `--drive`) and the decoder keys `--address`,
+`--host` and `--port`) and the decoder keys `--address`,
 `--maker`, `--model`, `--firmware` and `--did`. The other profile
 keys have no command-line form. `--help` lists every option.
 
-**The runner moves a loco by default.** On open, the driver switches
-the track on and sends speed 20 to the address in the controller
-table's `drive` setting; the KLUG driver repeats that packet between
-scenario packets. The default is `drive = "3:20"`: address 3, speed
-20, even when the profile gives another address. A decoder must keep
-being addressed for a late reply to arrive, which is why the runner
-does this. Before the first
-run, set `drive` to the address of the decoder under test. For a
-bench where nothing may move, set `drive = "ADDR:0"` with the
-decoder's own address and `speed = "3F 80"` in the profile, so that
-every speed packet is a stop. `drive = "none"` leaves the station as
-it is.
+**The runner moves the decoder under test.** A decoder must keep
+being addressed for a late reply to arrive, and a step's window
+needs cutouts after packets to the decoder's address. The runner
+therefore sends speed packets to the step's address after the
+step's own packets, as many as the window still needs, each with an
+idle packet before it (`docs/reference/scenario-format.md`, "How a
+window is judged"). Between steps the station sends idle packets
+only. Every speed packet uses the profile's `speed`, by default
+`3F 95`, speed 20 forward. For a bench where nothing may move, set
+`speed = "3F 80"` in the profile, so that every speed packet is a
+stop. The station keys once had a `drive` setting for a loco that the
+station kept running; that setting was removed, and a file or
+command line that still gives it is refused.
 
 Each run writes a folder `runs/<date>-<time>-<maker>-<model>/`
 (`20261029-113549-Maker-Model`, spaces in names become underscores)

@@ -61,7 +61,7 @@ def scenario_path(name: str) -> Path:
 
 
 PARAMS = RunParams(3, 0x1234, 0x4321, 0x40, 0x0AB, 0x12345678, 99, 1234, 105, 1024)
-SPEED = bytes.fromhex("033F95")  # loco 3, speed 20 forward, as DCC-EX sends it
+SPEED = bytes.fromhex("033F95")  # loco 3, speed 20 forward: the default $SPD
 # The CV28 facts of a decoder as delivered (CV28 = 0x83), for the
 # scenarios whose config asks for them.
 FACTS = {"cv28_bit2": False, "cv28_bit3": False, "cv28_bit4": False}
@@ -321,7 +321,9 @@ def test_no_stray_param_names() -> None:
 
 # -- the runner loop on the scripted controller --
 
-BACKGROUND = [
+# The decoder's replies, in turn, to the speed packets the runner sends
+# to fill a window: the address in channel 1 and DYN in channel 2.
+SPEED_ANSWERS = [
     cut(SPEED, "A3AC", "5AAC9A5A99AC"),
     cut(SPEED, "99A5", "5A745C5A99AC"),
 ]
@@ -364,7 +366,7 @@ def test_run_logon_enable_scenario_end_to_end() -> None:
     sc = load(scenario_path("dcca-logon-enable"))
     # The run has no decoder ID until the ID15 step captures it.
     start = RunParams(3, 0x1234, 0x4321, 0x40)
-    ctl = FakeController(decoder_script(PARAMS), BACKGROUND)
+    ctl = FakeController(decoder_script(PARAMS), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, start)
     assert [r.verdict for r in results] == [PASS, PASS, PASS]
     assert ctl.sent[-1] == (bytes.fromhex("FEE0AB12345678F8030B"), 1)
@@ -379,15 +381,15 @@ def test_run_logon_enable_scenario_end_to_end() -> None:
 
 def test_run_pom_read_late_value_and_watching_step() -> None:
     sc = load(scenario_path("pom-read"))
-    ctl = FakeController(decoder_script(PARAMS), BACKGROUND)
+    ctl = FakeController(decoder_script(PARAMS), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS)
     assert [r.verdict for r in results] == [PASS] * 5
-    # The value came in the cutout after the speed refresh, not the POM's.
+    # The value came in the cutout of a fed speed packet, not the POM's.
     assert results[0].matched is not None and results[0].matched.packet == SPEED
     assert results[1].matched is not None and results[1].matched.packet == SPEED
     # speed-dyn's second step only watches.
     dyn = run_scenario(
-        FakeController(decoder_script(PARAMS), BACKGROUND),
+        FakeController(decoder_script(PARAMS), SPEED_ANSWERS),
         load(scenario_path("speed-dyn")),
         PARAMS,
         FACTS,
@@ -398,7 +400,7 @@ def test_run_pom_read_late_value_and_watching_step() -> None:
 def test_run_error_and_not_run() -> None:
     sc = load(scenario_path("dcca-logon-enable"))
     enable = build_packet(Send("FE FF $ZID $S", 1), PARAMS.values())
-    ctl = FakeController(decoder_script(PARAMS), BACKGROUND, refuse={enable})
+    ctl = FakeController(decoder_script(PARAMS), SPEED_ANSWERS, refuse={enable})
     results = run_scenario(ctl, sc, PARAMS)
     assert [r.verdict for r in results] == [PASS, ERROR, NOT_RUN]
 
@@ -424,7 +426,8 @@ def test_config_profiles(tmp_path: Path) -> None:
     with pytest.raises(config.ConfigError, match="several decoder profiles"):
         config.load(path, None)
     cfg = config.load(path, "a")
-    assert cfg.controller.host == "10.0.0.1" and cfg.controller.port == 2560
+    # The default port is the test-station protocol's.
+    assert cfg.controller.host == "10.0.0.1" and cfg.controller.port == 2561
     assert cfg.decoder.address == 5 and cfg.decoder.empty_address == 99
     assert cfg.decoder.facts == {"cv28_bit4": False}
     path.write_text("[decoder.a]\naddress = true\n")
@@ -435,6 +438,30 @@ def test_config_profiles(tmp_path: Path) -> None:
         config.load(path, None)
     example = Path(__file__).parents[1] / "decoder-railcom.example.toml"
     assert config.load(example, None).decoder.name == "example"
+
+
+def test_the_retired_driver_and_the_drive_setting_are_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from decoder_railcom.drivers import DRIVERS, ControllerError, open_controller
+
+    assert "dccex-tcp" not in DRIVERS
+    with pytest.raises(ControllerError, match="unknown controller"):
+        open_controller("dccex-tcp", "127.0.0.1", 2560)
+    one = str(scenario_path("pom-read"))
+    # In the configuration file: an unknown driver, and drive an unknown key.
+    path = tmp_path / "decoder-railcom.toml"
+    path.write_text('[controller]\ndriver = "dccex-tcp"\nhost = "10.0.0.1"\n')
+    assert runner.main(["--config", str(path), one]) == 2
+    assert "unknown driver 'dccex-tcp'" in capsys.readouterr().err
+    path.write_text('[controller]\ndrive = "3:20"\n')
+    with pytest.raises(config.ConfigError, match="unknown key 'drive'"):
+        config.load(path, None)
+    # On the command line: neither the driver nor the option exists.
+    for argv in (["--controller", "dccex-tcp", one], ["--drive", "3:20", one]):
+        with pytest.raises(SystemExit) as stop:
+            runner.main(argv)
+        assert stop.value.code == 2
 
 
 def test_assign_mode_and_empty_address_parameters() -> None:
@@ -466,7 +493,7 @@ def test_bundled_pattern() -> None:
 
 def test_invariants_pass_real_replies() -> None:
     good = [
-        *BACKGROUND,
+        *SPEED_ANSWERS,
         cut(SPEED, "A3AC", "59A5D2"),
         cut(SPEED, "99A5", "A9B4"),
         cut(bytes.fromhex("03E40700"), "99A5", "0FF0"),
@@ -635,7 +662,7 @@ def test_run_state_capture_and_compare(tmp_path: Path) -> None:
                 self.count += 1
             super().send(packet, repeat)
 
-    ctl = Counting(decoder_script(PARAMS), BACKGROUND)
+    ctl = Counting(decoder_script(PARAMS), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, RunParams(3, 0x1234, 0x4321, 0x40))
     assert [r.verdict for r in results] == [PASS, PASS, PASS]
     assert results[1].detail == "captured $C1F = 00, $C1C = 000"
@@ -646,7 +673,7 @@ def test_run_state_capture_and_compare(tmp_path: Path) -> None:
             self.count = 0
             super().send(packet, repeat)
 
-    stuck = Stuck(decoder_script(PARAMS), BACKGROUND)
+    stuck = Stuck(decoder_script(PARAMS), SPEED_ANSWERS)
     results = run_scenario(stuck, sc, RunParams(3, 0x1234, 0x4321, 0x40))
     assert [r.verdict for r in results] == [PASS, PASS, DEVIATION]
 
@@ -670,7 +697,7 @@ def test_compare_value_checked_at_load(tmp_path: Path) -> None:
 
 def test_run_new_dcca_scenario_end_to_end() -> None:
     sc = load(scenario_path("dcca-foreign-uid"))
-    ctl = FakeController(decoder_script(PARAMS), BACKGROUND)
+    ctl = FakeController(decoder_script(PARAMS), SPEED_ANSWERS)
     start = RunParams(3, 0x1234, 0x4321, 0x40, long_address=1234)
     results = run_scenario(ctl, sc, start)
     assert [r.verdict for r in results] == [PASS] * 5
@@ -679,7 +706,7 @@ def test_run_new_dcca_scenario_end_to_end() -> None:
 
 def test_run_needs_profile_value_and_fact() -> None:
     sc = load(scenario_path("empty-address"))
-    ctl = FakeController(decoder_script(PARAMS), BACKGROUND)
+    ctl = FakeController(decoder_script(PARAMS), SPEED_ANSWERS)
     no_fact = run_scenario(ctl, sc, PARAMS, {})
     assert [r.verdict for r in no_fact] == [NOT_RUN, NOT_RUN]
     assert "cv28_bit2" in no_fact[0].detail
@@ -689,7 +716,7 @@ def test_run_needs_profile_value_and_fact() -> None:
     params = PARAMS
     other = bytes.fromhex("633F95")
     script = {other: [cut(other, "99A5")]}
-    ctl = FakeController(script, BACKGROUND)
+    ctl = FakeController(script, SPEED_ANSWERS)
     ok = run_scenario(ctl, sc, params, {"cv28_bit2": False})
     assert [r.verdict for r in ok] == [PASS, PASS]
 
@@ -718,7 +745,7 @@ def test_long_address_range(tmp_path: Path) -> None:
 
 def test_run_bad_crc_scenario_end_to_end() -> None:
     sc = load(scenario_path("dcca-bad-crc"))
-    ctl = FakeController(decoder_script(PARAMS), BACKGROUND)
+    ctl = FakeController(decoder_script(PARAMS), SPEED_ANSWERS)
     start = RunParams(3, 0x1234, 0x4321, 0x40, long_address=1234)
     results = run_scenario(ctl, sc, start)
     assert [r.verdict for r in results] == [PASS] * 6
@@ -731,7 +758,7 @@ def test_run_bad_crc_scenario_end_to_end() -> None:
 
 def test_run_reserved_commands_end_to_end() -> None:
     sc = load(scenario_path("dcca-reserved-commands"))
-    ctl = FakeController(decoder_script(PARAMS), BACKGROUND)
+    ctl = FakeController(decoder_script(PARAMS), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, RunParams(3, 0x1234, 0x4321, 0x40))
     assert [r.verdict for r in results] == [PASS] * 9
     assert ctl.sent[4] == (bytes.fromhex("FEC0"), 1)
@@ -761,7 +788,7 @@ class LogonController(FakeController):
 
 def test_run_select_shortinfo_clear_before_and_after_assign() -> None:
     sc = load(scenario_path("dcca-select-shortinfo"))
-    ctl = LogonController(decoder_script(PARAMS), BACKGROUND)
+    ctl = LogonController(decoder_script(PARAMS), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, RunParams(3, 0x1234, 0x4321, 0x40))
     verdicts = [r.verdict for r in results]
     # One decoder's ShortInfo gives long address 3 as its wish, not short
@@ -777,7 +804,7 @@ def test_run_basic_accessory_with_stat1() -> None:
     # STAT1 (ID 4) as the acknowledgement of the first command, a bare
     # ACK for the second: both are whole channel 2 replies.
     script = {on: [cut(on, "", "B2AC")], off: [cut(off, "", "0F")]}
-    results = run_scenario(FakeController(script, BACKGROUND), sc, PARAMS)
+    results = run_scenario(FakeController(script, SPEED_ANSWERS), sc, PARAMS)
     assert [r.verdict for r in results] == [PASS, PASS, PASS]
     assert all(not r.findings for r in results)
 
@@ -882,6 +909,9 @@ class WritingController(FakeController):
     def send(self, packet: bytes, repeat: int) -> None:
         v = PARAMS.values()
         read = build_packet(Send("$A $BRD 00", 1), v)
+        if len(packet) < 4 or packet[0] != read[0]:
+            super().send(packet, repeat)  # not a CV access to the decoder
+            return
         if packet[2] == read[2] and packet[1] & 0x0C == 0x0C:
             self.script[read] = [cut(read, "", _pom(packet[3]))]
         if packet[1] & 0x0C == 0x08:  # bit write: bit 0 cleared
@@ -897,28 +927,28 @@ def test_pom_value() -> None:
 
 def test_run_benign_write_and_restore() -> None:
     sc = load(scenario_path("pom-write-benign"))
-    ctl = WritingController(benign_script(0x2A), BACKGROUND)
+    ctl = WritingController(benign_script(0x2A), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS)
     assert [r.verdict for r in results] == [PASS] * 8
     assert results[1].detail == "confirmed $V = 2A"
     assert results[0].detail == "captured $V = 2A"
-    assert ctl.sent[-2][0][-1] == 0x2A  # the original was written back
+    assert ctl.own_sends()[-2][0][-1] == 0x2A  # the original was written back
 
 
 def test_always_steps_after_a_refused_write() -> None:
     sc = load(scenario_path("pom-write-benign"))
     write = build_packet(Send("$A $BWR 55", 1), PARAMS.values())
-    ctl = WritingController(benign_script(0x2A), BACKGROUND, refuse={write})
+    ctl = WritingController(benign_script(0x2A), SPEED_ANSWERS, refuse={write})
     verdicts = [r.verdict for r in run_scenario(ctl, sc, PARAMS)]
     assert verdicts == [PASS, PASS, ERROR, NOT_RUN, NOT_RUN, NOT_RUN, PASS, PASS]
 
 
 def test_nothing_written_without_the_original() -> None:
     sc = load(scenario_path("pom-write-benign"))
-    ctl = FakeController({}, BACKGROUND)  # never answers the read
+    ctl = FakeController({}, SPEED_ANSWERS)  # never answers the read
     results = run_scenario(ctl, sc, PARAMS)
     assert [r.verdict for r in results] == [FAIL] + [NOT_RUN] * 7  # DYN only
-    assert len(ctl.sent) == 1  # only the read went out
+    assert len(ctl.own_sends()) == 1  # only the read went out
 
 
 def test_sym_not_and_wish_address() -> None:
@@ -996,7 +1026,7 @@ def test_two_reads_that_differ_stop_the_writes() -> None:
                 self.script[read] = [cut(read, "", _pom(0x2A + self.reads))]
             super().send(packet, repeat)
 
-    ctl = Changing(benign_script(0x2A), BACKGROUND)
+    ctl = Changing(benign_script(0x2A), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS)
     assert results[1].verdict == PASS and "differ" in results[1].detail
     assert all(r.verdict == NOT_RUN for r in results[2:6])
@@ -1102,84 +1132,237 @@ def _read_step(packet: str, window: int, match_all: bool = False) -> Step:
     )
 
 
-def _send_and_watch(ctl: FakeController, step: Step) -> runner.StepResult:
-    """One step as run_scenario does it: mark, send, find, watch."""
+def _send_and_watch(
+    ctl: FakeController, step: Step, at: float | None = None
+) -> runner.StepResult:
+    """One step as run_scenario does it: mark, send, feed, find, watch.
+    `at` is when the packet's own cutout was seen, default now."""
     assert step.send is not None
     values = PARAMS.values()
     sent = build_packet(step.send, values)
     stream = runner.Stream(ctl, ctl.mark())
-    ctl.send(sent, 1)
+    ctl.send(sent, step.send.repeat)
+    stream.feed(sent, step.send.repeat, parse_hex(values["SPD"]), step.cutout_window)
     assert stream.find_sent(sent)
-    seen = runner.Sent(sent, time.monotonic(), PARAMS.address)
+    seen = runner.Sent(sent, time.monotonic() if at is None else at)
     return runner.watch(stream, step, values, address_of(sent), "vehicle", seen)
 
 
-def test_reply_time_keeps_a_read_open(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The read's own cutout holds an ACK and the value comes in the
-    # fifth cutout after it, past a window of two. RCN-217 5.1.1 gives
-    # the decoder 0.5 s, so the step is watched on and passes.
-    read = bytes.fromhex("03E40700")
-    late = [cut(SPEED, "A3AC", "5AAC9A5A99AC")] * 7 + [cut(SPEED, "99A5", _pom(145))]
+def _after_own(ctl: FakeController, own: bytes) -> list[bytes]:
+    """The packets sent after the last send of `own`."""
+    packets = [p for p, _ in ctl.sent]
+    last = len(packets) - 1 - packets[::-1].index(own)
+    return packets[last + 1 :]
 
-    def controller() -> FakeController:
-        return FakeController({read: [cut(read, "A3AC", "0F")]}, late)
 
-    step = _read_step("03 E4 07 00", 2)
-    assert _send_and_watch(controller(), step).verdict == FAIL
-    monkeypatch.setattr(runner, "REPLY_TIME_S", 5.0)
-    ctl = controller()
+FUNCTIONS = "03 80"  # F0 to F4 off at address 3: no CV access
+IDLE = bytes([0xFF, 0x00])
+
+
+def test_a_window_of_ten_with_one_copy_is_fed_nine_speed_packets() -> None:
+    # The decoder acknowledges every packet to it; the step is judged on
+    # the whole window (match: all), so all ten cutouts are read.
+    ctl = FakeController({}, SPEED_ANSWERS)
+    step = _read_step(FUNCTIONS, 10, match_all=True)
+    step = replace(step, expect=Expect(None, "{DG}*", True))
     res = _send_and_watch(ctl, step)
+    assert res.verdict == PASS and len(res.cutouts) == 10
+    # Nine pairs of an idle packet and a speed packet, and nothing more.
+    assert _after_own(ctl, bytes.fromhex("0380")) == [IDLE, SPEED] * 9
+    assert ctl.fed() == [SPEED] * 9
+
+
+def test_a_window_no_larger_than_the_copies_is_not_fed() -> None:
+    for copies in (2, 3):
+        ctl = FakeController({}, SPEED_ANSWERS)
+        step = replace(_read_step(FUNCTIONS, 2), send=Send(FUNCTIONS, copies))
+        _send_and_watch(ctl, step)
+        assert ctl.sent == [(bytes.fromhex("0380"), copies)]
+
+
+@pytest.mark.parametrize(
+    "packet",
+    [
+        "FE FF 12 34 40",  # DCC-A at address 254
+        "81 F9",  # a basic accessory
+        "00 00 00",  # broadcast, address 0
+        "FF 00",  # the idle packet
+    ],
+)
+def test_a_step_to_an_address_that_is_not_a_vehicle_is_not_fed(packet: str) -> None:
+    ctl = FakeController({}, SPEED_ANSWERS)
+    step = _read_step(packet, 20)
+    _send_and_watch(ctl, step)
+    assert ctl.sent == [(parse_hex(packet), 1)]
+
+
+def test_a_step_to_a_long_address_is_fed_at_that_address() -> None:
+    ctl = FakeController({}, SPEED_ANSWERS)
+    step = _read_step("C4 D2 80", 5, match_all=True)
+    step = replace(step, expect=Expect(None, "", True))
+    _send_and_watch(ctl, step)
+    assert ctl.fed() == [bytes.fromhex("C4D23F95")] * 4
+
+
+def test_a_step_without_send_is_fed_only_what_the_buffer_lacks() -> None:
+    # A step of window 3 is judged on its first cutout and hands back two;
+    # with one fed packet still in flight, a watching step of window 6
+    # is owed 6 - 2 - 0 once the cutouts in flight have come in.
+    ctl = FakeController({}, SPEED_ANSWERS)
+    values = PARAMS.values()
+    sent = parse_hex(FUNCTIONS)
+    spd = parse_hex(values["SPD"])
+    stream = runner.Stream(ctl, ctl.mark())
+    ctl.send(sent, 1)
+    stream.feed(sent, 1, spd, 3)
+    assert stream.find_sent(sent)
+    first = replace(_read_step(FUNCTIONS, 3), expect=Expect(None, "{DG}*", False))
+    res = runner.watch(stream, first, values, 3, "vehicle", runner.Sent(sent, 0.0))
+    assert res.verdict == PASS and len(res.cutouts) == 1
+    assert ctl.fed() == [SPEED] * 2
+    have = sum(1 for c in stream.buffer if address_of(c.packet) == 3)
+    assert have == 2 and stream.feeder.in_flight == 0
+    assert stream.feeder.buffered == 2
+    watching = replace(first, send=None, cutout_window=6)
+    watching = replace(watching, expect=Expect(None, "{DG}*", True))
+    res = runner.watch(stream, watching, values, 3, "vehicle", None)
     assert res.verdict == PASS and len(res.cutouts) == 6
-    # At the run address the station refreshes; the runner sends nothing.
-    assert ctl.sent == [(read, 1)]
+    assert ctl.fed() == [SPEED] * 6  # four more, not six
 
 
-def test_reply_refresh_at_another_address() -> None:
-    # A read at long address 1234, which nothing refreshes: the decoder
-    # can only answer in the cutout of a later packet to that address,
-    # so the runner sends the run's speed packet there.
-    read = bytes.fromhex("C4D2E40700")
-    speed = bytes.fromhex("C4D2") + parse_hex(PARAMS.values()["SPD"])
-    script = {read: [cut(read)], speed: [cut(speed, "", _pom(145))]}
-    ctl = FakeController(script, BACKGROUND)
-    res = _send_and_watch(ctl, _read_step("C4 D2 E4 07 00", 4))
-    assert res.verdict == PASS and res.matched is not None
-    assert res.matched.packet == speed
-    assert (speed, 1) in ctl.sent
+def test_a_vehicle_window_counts_the_fed_speed_packets() -> None:
+    ctl = FakeController({}, SPEED_ANSWERS)
+    step = replace(_read_step(FUNCTIONS, 8), cutouts_after="vehicle")
+    step = replace(step, expect=Expect(None, "{DG}*", True))
+    res = _send_and_watch(ctl, step)
+    assert res.verdict == PASS and len(res.cutouts) == 8
+    assert ctl.fed() == [SPEED] * 7
 
 
-def test_reply_rule_leaves_a_silence_check_alone(
+def test_a_read_that_draws_no_reply_is_fed_in_batches_of_four(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # match: all is a silence check: no refresh, no longer window.
-    monkeypatch.setattr(runner, "REPLY_TIME_S", 5.0)
-    read = bytes.fromhex("C4D2E40700")
-    ctl = FakeController({read: [cut(read)] * 2}, BACKGROUND)
-    res = _send_and_watch(ctl, _read_step("C4 D2 E4 07 00", 2, match_all=True))
-    assert res.verdict == PASS and ctl.sent == [(read, 1)]
+    # The read's own cutout holds an ACK and nothing more comes: the
+    # runner keeps the decoder addressed in batches of four speed
+    # packets until 0.5 s after the read's cutout.
+    monkeypatch.setattr(runner, "REPLY_TIME_S", 0.5)
+    read = bytes.fromhex("03E40700")
+    ctl = FakeController({read: [cut(read, "A3AC", "0F")]}, SPEED_ANSWERS)
+    started = time.monotonic()
+    res = _send_and_watch(ctl, _read_step("03 E4 07 00", 1))
+    assert res.verdict == FAIL
+    assert time.monotonic() - started >= 0.5
+    fed = ctl.fed()
+    assert len(fed) >= 8 and len(fed) % 4 == 0 and set(fed) == {SPEED}
 
 
-def test_reply_rule_leaves_a_tentative_step_alone(
+def test_a_reply_in_the_sixth_fed_cutout_ends_the_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A step with an uncertainty records in which cutout the value came
-    # (U-05), so its window of one is not lengthened.
+    # RCN-217 5.1.1 gives the decoder 0.5 s. The value comes in the
+    # cutout of the sixth speed packet fed after the read; the step
+    # passes, and no more than three fed packets follow it.
     monkeypatch.setattr(runner, "REPLY_TIME_S", 5.0)
     read = bytes.fromhex("03E40700")
-    late = [cut(SPEED, "99A5", _pom(145))]
-    ctl = FakeController({read: [cut(read, "A3AC", "0F")]}, late)
-    unc = Uncertainty("U-05", "A: in the read's own cutout", None)
-    step = replace(_read_step("03 E4 07 00", 1), uncertainty=unc)
-    res = _send_and_watch(ctl, step)
-    assert res.verdict == FAIL and len(res.cutouts) == 1
+    dyn = cut(SPEED, "A3AC", "5AAC9A5A99AC")
+    answers = [dyn] * 5 + [cut(SPEED, "99A5", _pom(145))] + [dyn] * 100
+    ctl = FakeController({read: [cut(read, "A3AC", "0F")]}, answers)
+    res = _send_and_watch(ctl, _read_step("03 E4 07 00", 1))
+    assert res.verdict == PASS and len(res.cutouts) == 7
+    assert res.matched is not None and res.matched.ch2 == bytes.fromhex(_pom(145))
+    assert 6 <= len(ctl.fed()) <= 9
 
 
-def test_reply_rule_is_for_cv_access_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A speed packet that draws no POM value is judged on its window.
+class OneAtATime(FakeController):
+    """A station whose cutout records reach the host one for each
+    read, as over a slow link: fed packets can still be in flight when
+    a step has its match."""
+
+    def __init__(
+        self, script: dict[bytes, list[Cutout]], answers: list[Cutout]
+    ) -> None:
+        super().__init__(script, answers)
+        self.delivered = 0
+
+    def mark(self) -> int:
+        return self.delivered
+
+    def cutouts(self, since: int) -> tuple[list[Cutout], int]:
+        got = self.stream[since : since + 1]
+        self.delivered = max(self.delivered, since + len(got))
+        return got, since + len(got)
+
+
+def test_a_step_ends_with_no_fed_packet_in_flight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The value comes in the second fed cutout, with two fed packets of
+    # the batch still on their way. The step takes their cutouts in
+    # before it ends, so a next step that sends the speed packet itself
+    # cannot take one of them for its own.
     monkeypatch.setattr(runner, "REPLY_TIME_S", 5.0)
-    ctl = FakeController({}, BACKGROUND)
-    res = _send_and_watch(ctl, _read_step("03 3F 95", 3))
+    read = bytes.fromhex("03E40700")
+    dyn = cut(SPEED, "A3AC", "5AAC9A5A99AC")
+    answers = [dyn, cut(SPEED, "99A5", _pom(145))] + [dyn] * 100
+    ctl = OneAtATime({read: [cut(read, "A3AC", "0F")]}, answers)
+    res = _send_and_watch(ctl, _read_step("03 E4 07 00", 1))
+    assert res.verdict == PASS and len(res.cutouts) == 3
+    assert len(ctl.fed()) == 4
+    assert ctl.mark() == len(ctl.stream)
+
+
+def test_a_silence_check_and_a_tentative_step_get_no_batches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(runner, "REPLY_TIME_S", 5.0)
+    read = bytes.fromhex("03E40700")
+    # match: all is a silence check: its count and no more.
+    ctl = FakeController({read: [cut(read)]}, [cut(SPEED)])
+    res = _send_and_watch(ctl, _read_step("03 E4 07 00", 3, match_all=True))
+    assert res.verdict == PASS and ctl.fed() == [SPEED] * 2
+    # A step with an uncertainty records in which cutout the value came
+    # (U-05), so its window of two is fed one packet and no batches.
+    ctl = FakeController({read: [cut(read, "A3AC", "0F")]}, SPEED_ANSWERS)
+    unc = Uncertainty("U-05", "A: in the read's own cutout", None)
+    step = replace(_read_step("03 E4 07 00", 2), uncertainty=unc)
+    res = _send_and_watch(ctl, step)
+    assert res.verdict == FAIL and len(res.cutouts) == 2
+    assert ctl.fed() == [SPEED]
+
+
+def test_the_reply_rule_is_for_cv_access_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A function packet that draws no POM value is judged on its window.
+    monkeypatch.setattr(runner, "REPLY_TIME_S", 5.0)
+    ctl = FakeController({}, SPEED_ANSWERS)
+    res = _send_and_watch(ctl, _read_step(FUNCTIONS, 3))
     assert res.verdict == FAIL and len(res.cutouts) == 3
+    assert ctl.fed() == [SPEED] * 2
+
+
+def test_a_late_reply_needs_the_next_packet_to_the_address() -> None:
+    # The decoder answers a POM read only in the cutout after the next
+    # packet to its address (RCN-217 5.1.1 allows it). The station
+    # sends only what it is given, and pom-read still passes, because
+    # the runner feeds the speed packets the reply rides on.
+    class NextPacket(FakeController):
+        def send(self, packet: bytes, repeat: int) -> None:
+            if packet[0] == 3 and len(packet) == 4 and packet[1] == 0xE4:
+                cv = packet[2] + 1
+                value = {8: 145, 7: 5, 17: 192, 18: 0, 29: 14}[cv]
+                self.script[packet] = [
+                    cut(packet, "A3AC", "0F"),
+                    cut(SPEED, "99A5", _pom(value)),  # the next packet's
+                ]
+            super().send(packet, repeat)
+
+    ctl = NextPacket({}, SPEED_ANSWERS)
+    results = run_scenario(ctl, load(scenario_path("pom-read")), PARAMS, FACTS)
+    assert [r.verdict for r in results] == [PASS] * 5
+    # Every value came in the cutout of a fed speed packet.
+    for r in results:
+        if r.sent is not None and r.sent[1] == 0xE4:
+            assert r.matched is not None and r.matched.packet == SPEED
+    assert ctl.fed()
 
 
 class ThreeCopies(WritingController):
@@ -1203,7 +1386,7 @@ class ThreeCopies(WritingController):
 def test_retry_answers_read_and_keeps_first_verdict() -> None:
     sc = load(scenario_path("pom-write-benign"))
     read = build_packet(Send("$A $BRD 00", 1), PARAMS.values())
-    ctl = ThreeCopies(benign_script(0x2A), BACKGROUND)
+    ctl = ThreeCopies(benign_script(0x2A), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS, retry=config.Retry())
     # Every read fails on the scenario's single send and passes on the
     # retry; the writes need no retry and so the scenario completes.
@@ -1215,7 +1398,7 @@ def test_retry_answers_read_and_keeps_first_verdict() -> None:
     ]
     assert not results[2].retries  # a write is never retried
     assert (read, 3) in ctl.sent
-    assert ctl.sent[-3][0][-1] == 0x2A  # the original written, read, retried
+    assert ctl.own_sends()[-3][0][-1] == 0x2A  # the original written, read, retried
 
     steps = [runner.step_json(r) for r in results]
     summary = runner.summarise([{"name": sc.name, "steps": steps}])
@@ -1233,13 +1416,13 @@ def test_retry_answers_read_and_keeps_first_verdict() -> None:
 
 def test_retry_off_and_limit() -> None:
     sc = load(scenario_path("pom-write-benign"))
-    ctl = FakeController({}, BACKGROUND)  # never answers the read
+    ctl = FakeController({}, SPEED_ANSWERS)  # never answers the read
     results = run_scenario(ctl, sc, PARAMS, retry=config.Retry(max_retries=2))
     assert [r.verdict for r in results[0].retries] == [FAIL, FAIL]
-    assert len(ctl.sent) == 3  # the read and two retries, nothing written
-    ctl = FakeController({}, BACKGROUND)
+    assert len(ctl.own_sends()) == 3  # the read and two retries, nothing written
+    ctl = FakeController({}, SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS, retry=config.Retry(max_retries=0))
-    assert not results[0].retries and len(ctl.sent) == 1
+    assert not results[0].retries and len(ctl.own_sends()) == 1
 
 
 def test_config_retry(tmp_path: Path) -> None:
@@ -1283,7 +1466,7 @@ def test_cv_write_packets() -> None:
 
 def test_restore_write_retried() -> None:
     sc = load(scenario_path("pom-write-benign"))
-    ctl = StubbornRestore(benign_script(0x2A), BACKGROUND)
+    ctl = StubbornRestore(benign_script(0x2A), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS, retry=config.Retry())
     restore, readback = results[6], results[7]
     assert restore.verdict == FAIL  # the scenario's own two copies
@@ -1295,7 +1478,7 @@ def test_restore_write_retried() -> None:
 
 def test_restore_never_confirmed_is_reported() -> None:
     sc = load(scenario_path("pom-write-benign"))
-    ctl = StubbornRestore(benign_script(0x2A), BACKGROUND)
+    ctl = StubbornRestore(benign_script(0x2A), SPEED_ANSWERS)
     ctl.needs = 99
     results = run_scenario(ctl, sc, PARAMS, retry=config.Retry())
     assert [runner.unconfirmed_restore(r) for r in results[6:]] == [True, True]
@@ -1313,8 +1496,12 @@ def test_power_cut_before_send(tmp_path: Path) -> None:
     ctl = FakeController({sent: [reply]})
     sc = load(scenario_path("track-search"))
     results = run_scenario(ctl, sc, PARAMS)
-    assert ctl.power_cuts == [1.5]  # first burst only
-    assert ctl.sent == [(sent, 15)] * 3
+    # The cut comes before the speed packets that wake the decoder, then
+    # the three XF2 bursts follow without another cut.
+    assert ctl.power_cuts == [1.5]
+    wake = SPEED
+    assert ctl.own_sends() == [(wake, 1)] + [(sent, 15)] * 3
+    assert ctl.fed() == [wake] * 9
     assert {r.verdict for r in results} == {"PASS"}
 
     step = {
@@ -1376,7 +1563,7 @@ class SimpleDecoder(FakeController):
 )
 def test_batch_on_a_simple_decoder(name: str, verdicts: list[str]) -> None:
     sc = load(scenario_path(name))
-    ctl = SimpleDecoder({}, BACKGROUND)
+    ctl = SimpleDecoder({}, SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS, FACTS)
     assert [r.verdict for r in results] == verdicts, [r.detail for r in results]
     assert all(not r.findings for r in results)
@@ -1468,7 +1655,7 @@ class DccaDecoder(SimpleDecoder):
 )
 def test_batch_on_a_dcca_decoder(name: str, verdicts: list[str]) -> None:
     sc = load(scenario_path(name))
-    ctl = DccaDecoder({}, BACKGROUND)
+    ctl = DccaDecoder({}, SPEED_ANSWERS)
     results = run_scenario(ctl, sc, RunParams(3, 0x1234, 0x4321, 0x40), FACTS)
     assert [r.verdict for r in results] == verdicts, [
         (r.step.name, r.verdict, r.detail) for r in results
@@ -1482,7 +1669,9 @@ def test_station_flag_deviates_when_f0_stays_clear() -> None:
             return super()._reply(packet)
 
     sc = load(scenario_path("dcca-station-flag"))
-    results = run_scenario(NoF0({}, BACKGROUND), sc, RunParams(3, 0x1234, 0x4321, 0x40))
+    results = run_scenario(
+        NoF0({}, SPEED_ANSWERS), sc, RunParams(3, 0x1234, 0x4321, 0x40)
+    )
     assert [r.verdict for r in results] == [PASS, PASS, PASS, PASS, DEVIATION]
 
 
@@ -1577,7 +1766,8 @@ class CvDecoder(DccaDecoder):
                 ch1 = ("A3AC", "99A5")[self.toggle]
                 self.toggle ^= 1
                 self.script[packet] = [cut(packet, ch1, reply)]
-                FakeController.send(self, packet, 1)
+                # Every copy has its own cutout on the track.
+                FakeController.send(self, packet, repeat)
                 return
         super().send(packet, repeat)
 
@@ -1604,7 +1794,7 @@ C2_VERDICTS = {
 @pytest.mark.parametrize("name", sorted(C2_VERDICTS))
 def test_benign_writes_on_a_model_decoder(name: str) -> None:
     sc = load(scenario_path(name))
-    ctl = CvDecoder({}, BACKGROUND)
+    ctl = CvDecoder({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS)
     assert [r.verdict for r in results] == C2_VERDICTS[name], [
@@ -1634,7 +1824,7 @@ class IdentityCvDecoder(CvDecoder):
 )
 def test_reads_on_a_model_decoder(name: str, verdicts: list[str]) -> None:
     sc = load(scenario_path(name))
-    ctl = IdentityCvDecoder({}, BACKGROUND)
+    ctl = IdentityCvDecoder({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS)
     assert [r.verdict for r in results] == verdicts, [
@@ -1696,7 +1886,7 @@ class AddressModelDecoder(IdentityCvDecoder):
 )
 def test_address_scenarios_on_a_model_decoder(name: str, verdicts: list[str]) -> None:
     sc = load(scenario_path(name))
-    ctl = AddressModelDecoder({}, BACKGROUND)
+    ctl = AddressModelDecoder({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, long_address=1234, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS)
     assert [r.verdict for r in results] == verdicts, [
@@ -1712,7 +1902,7 @@ def test_dynamic_channel_1_that_never_stops_is_caught() -> None:
 
     sc = load(scenario_path("ch1-dynamic-resume"))
     params = RunParams(3, 0x1234, 0x4321, 0x40, long_address=1234, benign_cv=105)
-    results = run_scenario(StaysOn({}, BACKGROUND), sc, params)
+    results = run_scenario(StaysOn({}, SPEED_ANSWERS), sc, params)
     verdicts = [r.verdict for r in results]
     assert verdicts[5] == FAIL and verdicts[10:] == [PASS, PASS]  # still restored
 
@@ -1743,7 +1933,7 @@ def test_single_copy_writes_are_caught() -> None:
     }
     for name, verdicts in expected.items():
         sc = load(scenario_path(name))
-        results = run_scenario(OneCopy({}, BACKGROUND), sc, params, FACTS)
+        results = run_scenario(OneCopy({}, SPEED_ANSWERS), sc, params, FACTS)
         assert [r.verdict for r in results] == verdicts, name
 
 
@@ -1752,7 +1942,7 @@ def test_xpom_write_scenario_without_xpom() -> None:
         xpom = False
 
     sc = load(scenario_path("xpom-write-benign"))
-    ctl = NoXpom({}, BACKGROUND)
+    ctl = NoXpom({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS)
     assert [r.verdict for r in results] == [PASS, PASS] + [ABSENT] * 4 + [
@@ -1774,7 +1964,7 @@ def test_changecount_that_does_not_move_deviates() -> None:
 
     sc = load(scenario_path("dcca-changecount"))
     results = run_scenario(
-        Frozen({}, BACKGROUND), sc, RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
+        Frozen({}, SPEED_ANSWERS), sc, RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     )
     assert [r.verdict for r in results] == [PASS] * 5 + [
         DEVIATION,
@@ -1815,7 +2005,7 @@ def test_needs_makes_a_step_not_run(tmp_path: Path) -> None:
         },
     ]
     sc = load(_write_scenario(tmp_path / "n.json", steps))
-    results = run_scenario(SimpleDecoder({}, BACKGROUND), sc, PARAMS)
+    results = run_scenario(SimpleDecoder({}, SPEED_ANSWERS), sc, PARAMS)
     assert [r.verdict for r in results] == [PASS, ABSENT, NOT_RUN]
     assert results[2].detail == "needs 'stream', which was ABSENT"
     summary = runner.summarise([{"steps": [runner.step_json(r) for r in results]}])
@@ -1917,7 +2107,7 @@ def test_tentative_scenarios_never_fail(name: str) -> None:
     """A tentative scenario records readings; on any decoder it has no
     FAIL and no ERROR, and the results carry the U ids."""
     sc = load(scenario_path(name))
-    ctl = TENTATIVE[name]({}, BACKGROUND)
+    ctl = TENTATIVE[name]({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105, missing_cv=1024)
     results = run_scenario(ctl, sc, params)
     assert not {r.verdict for r in results} & {FAIL, ERROR}, [
@@ -1937,7 +2127,7 @@ def test_readings_on_a_simple_decoder() -> None:
     """The fake answers a POM read in the first cutout: reading A of
     U-05, and nothing for reading B."""
     sc = load(scenario_path("pom-id0-late"))
-    results = run_scenario(SimpleDecoder({}, BACKGROUND), sc, PARAMS)
+    results = run_scenario(SimpleDecoder({}, SPEED_ANSWERS), sc, PARAMS)
     assert [r.verdict for r in results] == [PASS, ABSENT, ABSENT]
     steps = [runner.step_json(r) for r in results]
     seen = runner.summarise([{"name": sc.name, "steps": steps}])["readings"]["U-05"]
@@ -2148,7 +2338,7 @@ def test_unless_runs_a_step_only_when_the_check_did_not_pass(
     sc = load(_write_scenario(tmp_path / "u.json", _unless_steps(), "rcn-217/pom"))
     v = PARAMS.values()
     act_packet = build_packet(Send("$A E4 06 00", 1), v)
-    ctl = FakeController(_unless_script(ch2), BACKGROUND)
+    ctl = FakeController(_unless_script(ch2), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS)
     assert [r.verdict for r in results] == [check, act, PASS]
     sent = [p for p, _ in ctl.sent]
@@ -2178,7 +2368,7 @@ def test_a_check_that_fails_is_not_an_unconfirmed_restore(tmp_path: Path) -> Non
     read8 = build_packet(Send("$A E4 07 00", 1), PARAMS.values())
     act_packet = build_packet(Send("$A E4 06 00", 1), PARAMS.values())
     script = {read8: [cut(read8, "", "0F3C")], act_packet: [cut(act_packet)]}
-    results = run_scenario(FakeController(script, BACKGROUND), sc, PARAMS)
+    results = run_scenario(FakeController(script, SPEED_ANSWERS), sc, PARAMS)
     assert [r.verdict for r in results] == [ABSENT, NO_REPLY]
     checks = {"check"}
     assert [runner.unconfirmed_restore(r, checks) for r in results] == [False, True]
@@ -2204,7 +2394,7 @@ def test_a_check_that_passes_only_on_a_retry_leaves_the_step_to_run(
             super().send(packet, repeat)
 
     sc = load(_write_scenario(tmp_path / "u.json", _unless_steps(), "rcn-217/pom"))
-    ctl = AnswersThreeCopies(_unless_script("0F3C"), BACKGROUND)
+    ctl = AnswersThreeCopies(_unless_script("0F3C"), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS, retry=config.Retry())
     assert results[0].verdict == ABSENT
     assert [(r.repeat, r.verdict) for r in results[0].retries] == [(3, PASS)]
@@ -2220,7 +2410,7 @@ def test_a_check_that_did_not_run_leaves_the_step_to_run(tmp_path: Path) -> None
     check["needs"] = "gate"
     steps = [gate, check, act, after]
     sc = load(_write_scenario(tmp_path / "u.json", steps, "rcn-217/pom"))
-    ctl = FakeController(_unless_script(_pom(145)), BACKGROUND)
+    ctl = FakeController(_unless_script(_pom(145)), SPEED_ANSWERS)
     results = run_scenario(ctl, sc, PARAMS)
     assert [r.verdict for r in results] == [ABSENT, NOT_RUN, PASS, PASS]
     assert results[2].sent is not None
@@ -2236,7 +2426,7 @@ def test_a_check_that_is_an_error_leaves_an_always_step_to_run(
         s["always"] = True
     sc = load(_write_scenario(tmp_path / "u.json", steps, "rcn-217/pom"))
     read8 = build_packet(Send("$A E4 07 00", 1), PARAMS.values())
-    ctl = FakeController(_unless_script(_pom(145)), BACKGROUND, refuse={read8})
+    ctl = FakeController(_unless_script(_pom(145)), SPEED_ANSWERS, refuse={read8})
     results = run_scenario(ctl, sc, PARAMS)
     assert [r.verdict for r in results] == [ERROR, PASS, NOT_RUN]
     assert results[1].sent is not None
@@ -2317,7 +2507,7 @@ def _assert_no_restore_warning(sc_name: str, results: list[runner.StepResult]) -
 @pytest.mark.parametrize("name", sorted(FIXED_POINTER_VERDICTS))
 def test_pointer_scenarios_on_a_decoder_with_a_fixed_page_pointer(name: str) -> None:
     sc = load(scenario_path(name))
-    ctl = FixedPointerDecoder({}, BACKGROUND)
+    ctl = FixedPointerDecoder({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS, retry=config.Retry())
     assert _by_id(results) == FIXED_POINTER_VERDICTS[name], [
@@ -2346,7 +2536,7 @@ def test_readonly_write_on_a_pointer_fixed_at_page_zero() -> None:
         POINTER = (0, 0)
 
     sc = load(scenario_path("pom-readonly-write"))
-    ctl = PageZero({}, BACKGROUND)
+    ctl = PageZero({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS, retry=config.Retry())
     assert _by_id(results) == {
@@ -2376,7 +2566,7 @@ def test_pointer_restored_from_a_page_no_scenario_selects(name: str) -> None:
             self.cv[31], self.cv[32] = 1, 7
 
     sc = load(scenario_path(name))
-    ctl = Elsewhere({}, BACKGROUND)
+    ctl = Elsewhere({}, SPEED_ANSWERS)
     start = dict(ctl.cv)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS)
@@ -2423,7 +2613,7 @@ def test_a_late_value_of_another_cv_does_not_stop_a_restore(name: str) -> None:
     # judged. The second read holds CV32 itself, so a pointer the
     # scenario changed is written back.
     sc = load(scenario_path(name))
-    ctl = LateReads({}, BACKGROUND)
+    ctl = LateReads({}, SPEED_ANSWERS)
     start = dict(ctl.cv)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS)
@@ -2470,7 +2660,7 @@ def test_pointer_scenarios_on_a_fixed_pointer_as_one_decoder_answered(
     name: str,
 ) -> None:
     sc = load(scenario_path(name))
-    ctl = FixedPointerAsRecorded({}, BACKGROUND)
+    ctl = FixedPointerAsRecorded({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS, retry=config.Retry())
     expected = FIXED_POINTER_VERDICTS[name] | AS_RECORDED_VERDICTS.get(name, {})
@@ -2494,7 +2684,7 @@ def test_a_late_value_sends_no_restore_to_a_fixed_pointer(name: str) -> None:
     # The first read before each restore takes in the late value of
     # the read before it. The second holds the CV itself, unchanged.
     sc = load(scenario_path(name))
-    ctl = LateFixedPointer({}, BACKGROUND)
+    ctl = LateFixedPointer({}, SPEED_ANSWERS)
     params = RunParams(3, 0x1234, 0x4321, 0x40, benign_cv=105)
     results = run_scenario(ctl, sc, params, FACTS)
     assert ctl.late

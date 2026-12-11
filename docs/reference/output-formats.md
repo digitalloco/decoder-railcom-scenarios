@@ -116,9 +116,9 @@ station, in both directions, written before the driver parses it. A
 run made on a station that is not to hand can therefore be diagnosed
 from its run folder: a fault in the station shows as a line that is
 wrong or missing, a fault in the driver or the runner as a wrong
-reading of a line that is right. The `test-station` and `dccex-tcp`
-drivers write it; the `zimo-klug` driver does not, so a KLUG run's
-wire log holds only the notes.
+reading of a line that is right. The `test-station` driver writes
+it; the `zimo-klug` driver does not, so a KLUG run's wire log holds
+only the notes.
 
 Each entry is one line, `<us> <dir> <text>`. `us` is the time in
 microseconds since the log was opened, on the host's clock. `dir` is
@@ -141,9 +141,6 @@ lines can be read beside the steps.
         6230 < C 4711 4 03E40000E7 - - .
        11104 < C 4712 - 033F95A9 99A5 ACA5 .
 ```
-
-The `dccex-tcp` driver logs each chunk the station sends, split at
-line ends, so a line cut by a chunk boundary shows as two entries.
 
 A `test-station` wire log can be played back exactly:
 `run_scenarios.py --station replay:<run>/wire.log`, or
@@ -169,6 +166,13 @@ something. A log recorded before draft 0.9 of the test-station
 protocol does not replay with this driver, because its `SEND` and
 `IDLE` lines lack the XOR byte. Such a log replays with the commit
 that recorded it, or with the git tag `test-station-protocol-0.8`.
+In the same way, a log recorded before the runner sent the speed
+packets that fill a window does not replay now: that runner set a
+speed packet as the station's background, and the runner now sends
+`IDLE -` and the speed packets itself, so its lines differ from the
+first step on. A replay that parts from its recording is how a
+change in the runner shows; such a log replays with the commit that
+recorded it.
 
 A `test-station` wire log holds about two lines for every cutout,
 the record and its share of the notes: a default quick start on the

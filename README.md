@@ -110,7 +110,8 @@ over TCP is named by its address:
 
 The TCP port is 2561 unless given as `HOST:PORT`. The station must
 push a `C` line for every cutout and must put no packets of its own
-on the track besides the background packet the script sets. The run
+on the track besides idle packets: the script sends every packet to
+the decoder itself. The run
 folder also holds `wire.log`, every line to and from the station; a
 station builder who sends that folder sends everything needed to
 read the run line by line and to play it back

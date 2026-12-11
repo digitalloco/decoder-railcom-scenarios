@@ -70,10 +70,11 @@ Reading the bytes with the RCN-217 4/8 code table: the first cutout
 follows the POM packet itself. Channel 1 carries `99 A5`, the ADR2
 datagram (ID 2, data 3, the address). Channel 2 carries `0F F0`, two
 ACK codes, which RCN-217 5.1 allows as "received, not yet processed".
-The second cutout follows the station's next speed packet `03 3F 95`
-to the same loco. Channel 1 carries `A3 AC`, ADR1 (ID 1, data 0).
-ADR1 and ADR2 alternate. Channel 2 carries `A9 B4`: ID 0 with data
-`0x91` = 145, the maker code, which is what CV8 holds. The step
+The second cutout follows the next speed packet `03 3F 95` to the
+same loco, which the runner sent to fill the step's window. Channel 1
+carries `A3 AC`, ADR1 (ID 1, data 0). ADR1 and ADR2 alternate.
+Channel 2 carries `A9 B4`: ID 0 with data `0x91` = 145, the maker
+code, which is what CV8 holds. The step
 passed on the second cutout, because RCN-217 5.1.1 says the value may
 come later. In the file, `verdict` is the step's result and is the same on
 every line of the step; `matched` marks the one cutout that satisfied

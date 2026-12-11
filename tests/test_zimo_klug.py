@@ -64,11 +64,9 @@ ADR_ACK = "sendbidi s0003 a3 ac 0f 00 00 00 00 00"
 POM = "sendbidi s0003 99 a5 a9 b4 00 00 00 00"
 
 
-def _driver(
-    reply: dict[bytes, str | None], drive: tuple[int, int] | None = None
-) -> tuple[ZimoKlug, FakePort]:
+def _driver(reply: dict[bytes, str | None]) -> tuple[ZimoKlug, FakePort]:
     port = FakePort(reply)
-    ctl = ZimoKlug("/dev/fake", drive, transport=port)
+    ctl = ZimoKlug("/dev/fake", transport=port)
     return ctl, port
 
 
@@ -136,21 +134,39 @@ def test_power_cut_sequence() -> None:
     ctl.close()
 
 
-def test_filler_keeps_the_drive_address_refreshed() -> None:
-    ctl, _ = _driver({SPEED3: ADR_ACK, CV8: POM}, drive=(3, 20))
-    time.sleep(0.05)
+def test_the_thread_sends_no_speed_packet(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Left alone, the driver sends only its keep-alive idle packets:
+    # nothing to a vehicle address, and nothing recorded.
+    monkeypatch.setattr("decoder_railcom.drivers.zimo_klug.KEEP_ALIVE_S", 0.01)
+    ctl, port = _driver({SPEED3: ADR_ACK, CV8: POM})
     since = ctl.mark()
     ctl.send(CV8, 1)
-    time.sleep(0.05)
+    time.sleep(0.06)
     got, _ = ctl.cutouts(since)
     ctl.close()
-    packets = [c.packet for c in got]
-    assert CV8 in packets
-    assert packets.count(SPEED3) >= 2  # refresh before and after the send
-    assert all(c.packet == SPEED3 or c.packet == CV8 for c in got)
+    assert [c.packet for c in got] == [CV8]
+    sent = port.sent()
+    assert sent.count("senddcc 03 e4 07 00 e0") == 1
+    assert set(sent) == {"senddcc 03 e4 07 00 e0", "senddcc ff 00 ff"}
 
 
-def test_idle_keep_alive_without_a_drive(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_idle_packet_from_the_runner_is_sent_like_any_other() -> None:
+    # The runner's fed pair: its idle packet is sent and recorded, with
+    # a silent cutout, and the speed packet after it gets its reply.
+    ctl, port = _driver({SPEED3: ADR_ACK})
+    since = ctl.mark()
+    ctl.send(bytes([0xFF, 0x00]), 1)
+    ctl.send(SPEED3, 1)
+    got, _ = ctl.cutouts(since)
+    ctl.close()
+    assert port.sent() == ["senddcc ff 00 ff", "senddcc 03 3f 94 a8"]
+    assert got == [
+        Cutout(bytes([0xFF, 0x00]), b"", b"", False),
+        Cutout(SPEED3, b"\xa3\xac", b"\x0f", False),
+    ]
+
+
+def test_idle_keep_alive(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("decoder_railcom.drivers.zimo_klug.KEEP_ALIVE_S", 0.01)
     ctl, port = _driver({})
     time.sleep(0.06)
@@ -171,7 +187,9 @@ def test_a_scenario_idle_gets_a_silent_cutout() -> None:
 
 def test_speed_dyn_runs_through_the_driver() -> None:
     sc = load(SCENARIOS / "rcn-217" / "channel-2" / "speed-dyn.json")
-    ctl, _ = _driver({SPEED3: ADR_ACK}, drive=(3, 20))
+    # The scenario's speed packet and the fed ones are the profile's
+    # $SPD, 3F 95, not SPEED3.
+    ctl, _ = _driver({bytes([3, 0x3F, 0x95]): ADR_ACK})
     facts = {"cv28_bit2": False}
     results = run_scenario(ctl, sc, RunParams(3, 0x1234, 0x4321, 0x40), facts)
     ctl.close()
@@ -183,7 +201,7 @@ def test_speed_dyn_runs_through_the_driver() -> None:
 
 def test_open_controller_knows_the_name() -> None:
     with pytest.raises(ControllerError):
-        open_controller("zimo-klug", "/dev/does-not-exist", 0, None)
+        open_controller("zimo-klug", "/dev/does-not-exist", 0)
 
 
 def test_late_line_for_another_address_is_not_this_packets_reply() -> None:

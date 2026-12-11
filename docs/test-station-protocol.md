@@ -260,12 +260,16 @@ packet it had. The default, after `HELLO` and at power-up, is the DCC
 idle packet FF 00 (XOR byte FF), and `IDLE -` restores it. The reply
 is `OK IDLE`.
 
-A test program uses `IDLE` to keep a loco addressed between test
-packets, for example with its speed packet. A decoder sends some
-replies only in a later cutout after a packet to its own address, so a
-steady stream of packets to that address keeps such replies coming.
-`IDLE` also stops a decoder from dropping out of digital mode while
-the test program is busy.
+A test program can use `IDLE` with a packet to keep a loco addressed
+between test packets, for example with its speed packet. The driver
+in this repository does not: it sends `IDLE -`, so that the
+background packet is the idle packet, and sends every packet to a
+decoder itself with `SEND`, the speed packets that keep a decoder
+addressed included (`reference/scenario-format.md`, "How a window is
+judged"). The decoder then sees the same packets on every station,
+and the wire log holds every one of them. Any background packet
+also stops a decoder from dropping out of digital mode while the
+test program is busy.
 
 The background packet is the only packet of the station's own: any
 loco refresh of its own stops while the protocol is in use, so the
@@ -277,9 +281,12 @@ after more than five seconds without a packet to its address).
 ### The cutout record
 
 The station sends one `C` line for every cutout as soon as the cutout
-ends, for the background packet as well as for the host's packets. The
-background packet's cutouts are needed because a reply that comes late
-is counted in cutouts after any packet to the decoder's address.
+ends, for the background packet as well as for the host's packets.
+The background packet's cutouts are needed because a test that sets
+a packet to a decoder's address as the background counts a late
+reply in cutouts after any packet to that address, and because a
+silent cutout after an idle packet shows that the track was running.
+A host also learns from them when its queue ran empty.
 
 ```text
 C <seq> <id> <packet> <ch1> <ch2> <flags>

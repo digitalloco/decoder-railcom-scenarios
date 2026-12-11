@@ -14,9 +14,9 @@ import pytest
 from fake_controller import cut
 from fake_station import FakeLink, FakeStation, serve_tcp
 from test_runner import (
-    BACKGROUND,
     FACTS,
     PARAMS,
+    SPEED_ANSWERS,
     _bundle,
     _pom,
     decoder_script,
@@ -27,11 +27,7 @@ from decoder_railcom import clock, quickstart, runner
 from decoder_railcom.drivers import ControllerError, open_controller
 from decoder_railcom.drivers.base import Controller, Cutout
 from decoder_railcom.drivers.replay import ReplayLink
-from decoder_railcom.drivers.test_station import (
-    TestStation,
-    parse_record,
-    speed_packet,
-)
+from decoder_railcom.drivers.test_station import TestStation, parse_record
 from decoder_railcom.drivers.wire import WireLog, escape, read_log, unescape
 from decoder_railcom.runner import ERROR, PASS, Reporter, run_scenario
 from decoder_railcom.scenario import load
@@ -39,12 +35,10 @@ from decoder_railcom.scenario import load
 POM = bytes.fromhex("03E40000")
 
 
-def station(
-    fake: FakeStation, drive: tuple[int, int] | None = None
-) -> tuple[TestStation, FakeLink, io.StringIO]:
+def station(fake: FakeStation) -> tuple[TestStation, FakeLink, io.StringIO]:
     log = io.StringIO()
     link = FakeLink(fake)
-    return TestStation(link, drive, WireLog(log)), link, log
+    return TestStation(link, WireLog(log)), link, log
 
 
 def collect(ts: Controller, since: int, want: int) -> list[Cutout]:
@@ -58,13 +52,15 @@ def collect(ts: Controller, since: int, want: int) -> list[Cutout]:
     return out
 
 
-def test_hello_and_background() -> None:
+def test_hello_and_the_idle_background() -> None:
+    # The driver makes the idle packet the station's background: the
+    # runner sends every packet to a decoder itself.
     fake = FakeStation()
-    ts, link, _ = station(fake, drive=(3, 20))
+    ts, link, _ = station(fake)
     assert ts.describe()["name"] == "Fake"
     assert ts.describe()["caps"] == "ID"
-    assert fake.received[:2] == ["HELLO 1", "IDLE 033F94A8"]
-    assert speed_packet(300, 20) == bytes([0xC1, 0x2C, 0x3F, 0x94])
+    assert "drive" not in ts.describe()
+    assert fake.received[:2] == ["HELLO 1", "IDLE -"]
     ts.close()
     assert fake.received[-1] == "IDLE -"
     assert link.written[0] == b"HELLO 1\r\n"
@@ -163,7 +159,7 @@ def test_station_with_no_records_is_an_error() -> None:
             time.sleep(timeout)
             return None
 
-    ts = TestStation(Mute(FakeStation()), None)
+    ts = TestStation(Mute(FakeStation()))
     with pytest.raises(ControllerError, match="no C records"):
         ts.mark()
     ts.close()
@@ -172,7 +168,7 @@ def test_station_with_no_records_is_an_error() -> None:
 def test_tcp_link() -> None:
     port, _ = serve_tcp(FakeStation())
     log = io.StringIO()
-    ts = open_controller("test-station", "127.0.0.1", port, None, WireLog(log))
+    ts = open_controller("test-station", "127.0.0.1", port, WireLog(log))
     since = ts.mark()
     ts.send(POM, 1)
     assert any(c.packet == POM for c in collect(ts, since, 6))
@@ -193,11 +189,11 @@ def test_runner_through_the_driver_and_replay(tmp_path: Path, quick: None) -> No
     """pom-read through the real driver passes as it does on the fake
     controller; its wire log, replayed, gives the same verdicts."""
     sc = load(scenario_path("pom-read"))
-    fake = FakeStation(decoder_script(PARAMS), BACKGROUND)
+    fake = FakeStation(decoder_script(PARAMS), SPEED_ANSWERS)
     path = tmp_path / "wire.log"
     with open(path, "w") as f:
         wire = WireLog(f)
-        ts = TestStation(FakeLink(fake), None, wire)
+        ts = TestStation(FakeLink(fake), wire)
         report = Reporter(console=False)
         report.wire = wire
         results = run_scenario(ts, sc, PARAMS, FACTS, None, report)
@@ -206,20 +202,54 @@ def test_runner_through_the_driver_and_replay(tmp_path: Path, quick: None) -> No
     text = path.read_text()
     assert "# step pom-read" in text and "# mark " in text
 
-    replayed = TestStation(ReplayLink(str(path)), None)
+    replayed = TestStation(ReplayLink(str(path)))
     again = run_scenario(replayed, sc, PARAMS, FACTS)
     replayed.close()
     assert [r.verdict for r in again] == [PASS] * 5
 
 
+def test_a_run_through_the_fake_station_replays_line_for_line(
+    tmp_path: Path, quick: None
+) -> None:
+    """The runner sends the whole stream, fed speed packets included,
+    and the station sends nothing of its own but idle packets. The
+    replay of the run sends the same lines in the same order."""
+    names = ["pom-read", "speed-dyn"]
+    path = tmp_path / "wire.log"
+    with open(path, "w") as f:
+        wire = WireLog(f)
+        ts = TestStation(
+            FakeLink(FakeStation(decoder_script(PARAMS), SPEED_ANSWERS)), wire
+        )
+        for name in names:
+            run_scenario(ts, load(scenario_path(name)), PARAMS, FACTS)
+        ts.close()
+    again_path = tmp_path / "again.log"
+    with open(again_path, "w") as f:
+        replayed = TestStation(ReplayLink(str(path)), WireLog(f))
+        for name in names:
+            run_scenario(replayed, load(scenario_path(name)), PARAMS, FACTS)
+        replayed.close()
+
+    def host_lines(log: Path) -> list[bytes]:
+        return [data for _, d, data in read_log(log.read_text()) if d == ">"]
+
+    sent = host_lines(path)
+    assert sent == host_lines(again_path)
+    # The fed pairs: an idle packet, then the speed packet to address 3.
+    sends = [line.split()[3] for line in sent if line.startswith(b"SEND")]
+    assert b"FF00FF" in sends and b"033F95A9" in sends
+    assert [line for line in sent if line.startswith(b"IDLE")] == [b"IDLE -"] * 2
+
+
 def test_replay_reports_where_the_driver_differs(tmp_path: Path) -> None:
     path = tmp_path / "wire.log"
     with open(path, "w") as f:
-        ts = TestStation(FakeLink(FakeStation()), None, WireLog(f))
+        ts = TestStation(FakeLink(FakeStation()), WireLog(f))
         ts.mark()
         ts.send(POM, 1)
         ts.close()
-    replayed = TestStation(ReplayLink(str(path)), None)
+    replayed = TestStation(ReplayLink(str(path)))
     with pytest.raises(ControllerError, match="recording has 'SEND 1 1 03E40000E7'"):
         replayed.send(bytes.fromhex("03E40100"), 1)
 
@@ -244,7 +274,7 @@ def test_power_up_wait(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(runner, "SEND_TIMEOUT_S", 0.0)
     sc = load(scenario_path("track-search"))
     fake = FakeStation()
-    ts = TestStation(FakeLink(fake), None)
+    ts = TestStation(FakeLink(fake))
     run_scenario(ts, sc, PARAMS, FACTS, None, Reporter(console=False), 2.5)
     ts.close()
     assert "PWR 1500" in fake.received and 2.5 in slept
@@ -296,7 +326,7 @@ def test_quickstart_with_a_station(
 
     monkeypatch.setattr(clock, "HOST", Clock)
     monkeypatch.setattr(runner, "REPLY_TIME_S", 0.0)
-    port, _ = serve_tcp(IdentityStation(background=[cut(bytes.fromhex("033F95"))]))
+    port, _ = serve_tcp(IdentityStation(answers=[cut(bytes.fromhex("033F95"))]))
     assert quickstart.station_address("pc:7") == ("pc", "7")
     assert quickstart.station_address("pc") == ("pc", "2561")
     assert quickstart.station_address("replay:r/wire.log:2") == (
@@ -352,8 +382,8 @@ def test_lost_records_make_the_step_an_error(quick: None) -> None:
             return super().handle(line)
 
     sc = load(scenario_path("pom-read"))
-    fake = Lossy(decoder_script(PARAMS), BACKGROUND)
-    ts = TestStation(FakeLink(fake), None)
+    fake = Lossy(decoder_script(PARAMS), SPEED_ANSWERS)
+    ts = TestStation(FakeLink(fake))
     results = run_scenario(ts, sc, PARAMS, FACTS)
     ts.close()
     assert results[0].verdict == ERROR and "lost 3 cutout" in results[0].detail
@@ -367,6 +397,6 @@ def test_a_late_hello_answer_is_dropped() -> None:
     fake = FakeStation()
     link = FakeLink(fake)
     link.push(b"OK HELLO 1 name=Fake fw=0.1 caps= maxlen=16 queue=4")
-    ts = TestStation(link, (3, 20))  # its IDLE must still succeed
-    assert fake.received[:2] == ["HELLO 1", "IDLE 033F94A8"]
+    ts = TestStation(link)  # its IDLE must still succeed
+    assert fake.received[:2] == ["HELLO 1", "IDLE -"]
     ts.close()

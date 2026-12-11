@@ -9,9 +9,30 @@
   "notes": "Cuts the track power, so the decoder loses any DCC-A session; a later scenario logs on again.",
   "steps": [
     {
-      "id": "track-search-01",
-      "name": "XF2 off after a 1.5 s power cut: address and ID 14 in channel 2",
+      "id": "track-search-04",
+      "name": "speed packets to the decoder after a 1.5 s power cut: not judged",
       "power_cut_ms": 1500,
+      "send": {
+        "packet": "$A $SPD",
+        "repeat": 1
+      },
+      "expect": {
+        "ch2": "{DG}*"
+      },
+      "cutout_window": 10,
+      "cites": [
+        {
+          "document": "RCN-217 2025-11-24",
+          "clause": "5.2.3",
+          "item": "the vehicle is cut off from the track voltage for at least 1 s"
+        }
+      ],
+      "level": "optional",
+      "note": "Not judged. On a layout the station keeps sending to each vehicle after a power break, so the XF2 bursts that follow come after packets to the decoder's own address, not after idle packets alone. One decoder answered no XF2 off when only idle packets came before it; RCN-217 5.2.3 sets no such condition."
+    },
+    {
+      "id": "track-search-01",
+      "name": "XF2 off after the power cut: address and ID 14 in channel 2",
       "send": {
         "packet": "00 DD 02",
         "repeat": 15

@@ -503,15 +503,12 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     wire.note(settings_note(dec, retry, seed, [sc.name for sc in scenarios]))
     print(f"decoder-railcom {version()}, {datetime.datetime.now():%Y-%m-%d %H:%M}")
-    speed = int(dec.speed.split()[1], 16) & 0x7F
     ctl: Controller
     if a.station is not None:
         host, port_text = station_address(a.station)
         wire.note(f"controller test-station {host} {port_text}")
         try:
-            ctl = open_controller(
-                "test-station", host, int(port_text), (address, speed), wire
-            )
+            ctl = open_controller("test-station", host, int(port_text), wire)
         except ControllerError as e:
             print(f"cannot use the test station at {a.station}: {e}", file=sys.stderr)
             keep_wire(held)
@@ -525,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
             print(e, file=sys.stderr)
             return 2
         try:
-            klug = ZimoKlug(port, drive=(address, speed))
+            klug = ZimoKlug(port)
         except (OSError, ControllerError) as e:
             print(f"cannot open the KLUG at {port}: {e}", file=sys.stderr)
             return 2

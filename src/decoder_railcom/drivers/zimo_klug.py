@@ -11,7 +11,9 @@ from it is used here. The timing constants come from bench
 measurements on one KLUG with firmware v0.3.6.
 
 Everything KLUG stays in this file: the mode commands, the line
-formats, the lockstep wait, the keep-alive, the power sequence.
+formats, the lockstep wait, the keep-alive, the power sequence. The
+driver sends what the runner gives it, idle packets included, and
+the KLUG puts an idle packet of its own between every two.
 """
 
 from __future__ import annotations
@@ -182,10 +184,9 @@ class ZimoKlug:
     def __init__(
         self,
         path: str,
-        drive: tuple[int, int] | None = (3, 20),
         transport: Transport | None = None,
     ) -> None:
-        self.path, self.drive = path, drive
+        self.path = path
         self.port: Transport = (
             transport if transport is not None else open_transport(path)
         )
@@ -258,19 +259,15 @@ class ZimoKlug:
         return Cutout(packet, b"", b"", False)
 
     def _fill(self) -> None:
-        """Keep packets flowing: the decoder's refresh, so that late
-        replies have cutouts to land in and the window fills, or an
-        idle so that the mode does not time out. The keep-alive idle's
-        cutout is not recorded: it is the driver's, not a scenario's,
-        and the KLUG reports nothing for its own idles either."""
+        """Keep the mode alive: an idle packet when nothing has been
+        sent for KEEP_ALIVE_S, so that the mode does not time out. It is
+        the one packet the driver sends unasked; the runner sends every
+        packet to a decoder. The keep-alive's cutout is not recorded: it
+        is the driver's, not a scenario's, and the KLUG reports nothing
+        for its own idles either."""
         while not self._stop.is_set():
             with self.lock:
-                if self.drive is not None:
-                    addr, speed = self.drive
-                    self.stream.append(
-                        self._lockstep(bytes([addr, 0x3F, 0x80 | speed]))
-                    )
-                elif time.monotonic() - self._last_send > KEEP_ALIVE_S:
+                if time.monotonic() - self._last_send > KEEP_ALIVE_S:
                     self._lockstep(IDLE)
             time.sleep(0.002)
 

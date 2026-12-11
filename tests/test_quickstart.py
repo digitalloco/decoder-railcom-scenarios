@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 
 import pytest
 from fake_controller import FakeController, cut
-from test_runner import BACKGROUND, FACTS, SPEED, SimpleDecoder, _bundle, _pom
+from test_runner import FACTS, SPEED, SPEED_ANSWERS, SimpleDecoder, _bundle, _pom
 
 from decoder_railcom import config, identify, quickstart, runner
 from decoder_railcom.code import CODE
@@ -52,7 +52,7 @@ class IdentityDecoder(SimpleDecoder):
 
 
 def test_identify_reads_the_decoder() -> None:
-    ctl = IdentityDecoder({}, BACKGROUND)
+    ctl = IdentityDecoder({}, SPEED_ANSWERS)
     ident = identify.identify(ctl, 3, config.Retry())
     assert (ident.cv1, ident.cv7, ident.cv8) == (3, 5, 145)
     # CV17 and CV18 are not in the model: no value, no fault.
@@ -74,15 +74,15 @@ def test_identify_reads_the_decoder() -> None:
 
 
 def test_identify_notes_a_cv1_mismatch_and_needs_cv8() -> None:
-    ctl = IdentityDecoder({}, BACKGROUND)
+    ctl = IdentityDecoder({}, SPEED_ANSWERS)
     ctl.cvs[1] = 7
     ident = identify.identify(ctl, 3)
     assert ident.cv1 == 7 and any("CV1 is 7, not 3" in n for n in ident.notes)
-    silent = FakeController({}, BACKGROUND)
+    silent = FakeController({}, SPEED_ANSWERS)
     with pytest.raises(identify.IdentifyError, match="no reply to a CV8 read"):
         identify.identify(silent, 3)
     # The station refuses the CV8 read: the step is an ERROR, reported as such.
-    refusing = FakeController({}, BACKGROUND, refuse={bytes.fromhex("03E40700")})
+    refusing = FakeController({}, SPEED_ANSWERS, refuse={bytes.fromhex("03E40700")})
     with pytest.raises(
         identify.IdentifyError, match="station fault before the decoder"
     ):
@@ -94,7 +94,7 @@ def test_identify_scenario_goes_on_without_optional_values() -> None:
     scenario still runs to its power cut, and nothing is NOT_RUN."""
     sc = load(ROOT / "scenarios/rcn-225/identity/identify.json")
     read_cv8 = bytes.fromhex("03E40700")
-    ctl = FakeController({read_cv8: [cut(read_cv8, "A3AC", _pom(145))]}, BACKGROUND)
+    ctl = FakeController({read_cv8: [cut(read_cv8, "A3AC", _pom(145))]}, SPEED_ANSWERS)
     results = runner.run_scenario(ctl, sc, RunParams(3, 1, 2, 3))
     assert [r.verdict for r in results][:1] == [runner.PASS]
     assert all(r.verdict != runner.NOT_RUN for r in results)
@@ -160,7 +160,7 @@ def test_find_port_takes_the_given_one() -> None:
 
 def test_counts_and_summary_lines() -> None:
     sc = load(ROOT / "scenarios/rcn-217/channel-2/speed-dyn.json")
-    ctl = SimpleDecoder({}, BACKGROUND)
+    ctl = SimpleDecoder({}, SPEED_ANSWERS)
     params = RunParams(3, 1, 2, 3)
     results = runner.run_scenario(ctl, sc, params, FACTS)
     assert quickstart.counts_line(results).startswith("PASS ")
@@ -238,7 +238,8 @@ def test_describe_cutout_bytes() -> None:
 
 class InterruptingController(IdentityDecoder):
     """Answers a CV105 read, then raises KeyboardInterrupt on the second
-    send, as Ctrl-C during a step would."""
+    step's send, as Ctrl-C during a step would. The idle and speed
+    packets the runner feeds in between are not steps' sends."""
 
     def __init__(self, *args: Any, **kw: Any) -> None:
         super().__init__(*args, **kw)
@@ -246,7 +247,8 @@ class InterruptingController(IdentityDecoder):
         self.raised = False
 
     def send(self, packet: bytes, repeat: int) -> None:
-        if len(self.sent) == 1 and not self.raised:
+        fed = (bytes([0xFF, 0x00]), SPEED)
+        if packet not in fed and len(self.own_sends()) == 1 and not self.raised:
             self.raised = True
             raise KeyboardInterrupt
         super().send(packet, repeat)
@@ -257,7 +259,7 @@ def test_interrupt_runs_the_restores_and_leaves_complete_files(
 ) -> None:
     # pom-write-benign writes CV105 and restores it in always steps.
     sc = load(ROOT / "scenarios/rcn-217/pom/pom-write-benign.json")
-    ctl = InterruptingController({}, BACKGROUND)
+    ctl = InterruptingController({}, SPEED_ANSWERS)
     params = RunParams(3, 1, 2, 3, benign_cv=105)
     with pytest.raises(runner.Interrupted) as e:
         runner.run_scenario(ctl, sc, params)
@@ -269,7 +271,7 @@ def test_interrupt_runs_the_restores_and_leaves_complete_files(
     always = [r for r in results if r.step.always]
     assert always and all(r.sent is not None for r in always)
     # run_suite records the interruption, writes the files and returns 130.
-    ctl = InterruptingController({}, BACKGROUND)
+    ctl = InterruptingController({}, SPEED_ANSWERS)
     dec = config.Decoder(address=3, benign_cv=105)
     run_dir = tmp_path / "run"
     run_dir.mkdir()
@@ -330,7 +332,7 @@ def test_a_scenario_that_did_not_run_says_why_on_its_line(
     # cannot run; the console line carries the reason from the results.
     sc = load(ROOT / "scenarios/rcn-217/pom/pom-missing-cv.json")
     params = RunParams(3, 0x1234, 0x4321, 0x40)
-    results = runner.run_scenario(FakeController({}, BACKGROUND), sc, params)
+    results = runner.run_scenario(FakeController({}, SPEED_ANSWERS), sc, params)
     assert all(r.verdict == runner.NOT_RUN for r in results)
     with open(tmp_path / "log.txt", "w") as f:
         rep = quickstart.QuietReporter(f, live=False)

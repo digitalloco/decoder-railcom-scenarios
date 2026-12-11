@@ -33,10 +33,9 @@ FACT_TYPES: dict[str, type] = {
 
 @dataclass(frozen=True)
 class Controller:
-    driver: str = "dccex-tcp"
+    driver: str = "test-station"
     host: str | None = None
-    port: int = 2560
-    drive: str = "3:20"  # ADDR:SPEED kept running, or "none"
+    port: int = 2561
 
 
 @dataclass(frozen=True)
@@ -77,7 +76,7 @@ class Config:
     retry: Retry = Retry()
 
 
-_CONTROLLER_KEYS = {"driver": str, "host": str, "port": int, "drive": str}
+_CONTROLLER_KEYS = {"driver": str, "host": str, "port": int}
 _RETRY_KEYS: dict[str, type] = {"max_retries": int, "repeat": int}
 _DECODER_KEYS = {
     "maker": str,

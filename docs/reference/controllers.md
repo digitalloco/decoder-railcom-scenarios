@@ -23,22 +23,31 @@ every station.
 
 A `Cutout` is the DCC packet before it (without XOR), the bytes heard
 on channel 1 and on channel 2 (empty for none), and a framing-error
-flag. The cursor is opaque: a ring sequence number for DCC-EX, an
-index into the driver's own buffer for a streaming transport. The
+flag. The cursor is opaque: the station's sequence number counted on
+for the test-station protocol, an index into the driver's own list
+for the KLUG. The
 driver never filters by address and never looks for the sent packet;
 the core reads forward from the cursor until it sees the packet it
 sent, then takes the cutouts after packets to the same address, which
 is why `cutouts` must return everything in order and `mark` must be
 taken before `send`.
 
-Bench housekeeping is a driver option, not part of the interface.
-The `drive` setting in the `[controller]` table of `decoder-railcom.toml`,
-or `--drive ADDR:SPEED` (default `3:20`, `none` to leave it), tells a
-driver that can keep a loco running to do so on open and
-on close; a scenario never relies on it, because it sends every
-packet it needs itself. A late reply is counted in cutouts to the
-address, and it does not matter whether the scenario or the driver
-sent the packets before those cutouts.
+The scenarios need packets to the decoder's address after their own.
+A step is judged on a window of cutouts after packets to its address,
+and most steps send one or two packets and ask for a window of ten or
+more; a decoder may also answer a CV read in the cutout after the
+next packet to its address (RCN-217 5.1.1). The runner sends those
+packets itself. After a step's own packets it sends a speed packet to
+the step's address for each cutout the window still lacks, each with
+an idle packet before it, and no more; between steps the station
+sends idle packets only (`scenario-format.md`, "How a window is
+judged"). The decoder therefore sees the same stream on every
+station, apart from idle packets that a station adds.
+
+A driver must send nothing to a vehicle address unless the runner
+asks for it. A station that refreshes a loco of its own, or a driver
+that keeps one running, would add cutouts to the window that the
+runner did not count and change what the decoder sees between steps.
 
 ## ZIMO KLUG over USB serial, `zimo-klug`
 
@@ -65,16 +74,16 @@ it answers; a line for another address is a late line for an earlier
 packet (seen once in about 700 steps), so the driver skips it, waits
 on for the packet's own line, and counts it for the end of the run.
 The KLUG also drops
-the mode after a few seconds without a packet and does not refresh a
-loco by itself, so the driver runs a thread that sends the `drive`
-loco's speed packet between scenario packets; those cutouts go into
-the stream like any other, which is what keeps late replies
-countable. With `drive = "none"` the thread sends an idle every two
-seconds instead, whose cutout the KLUG never reports.
+the mode after a few seconds without a packet, so the driver runs a
+thread that sends an idle packet when nothing has been sent for two
+seconds. That idle packet is the one packet the driver sends unasked,
+and its cutout is not recorded, as the KLUG reports nothing for it.
+The runner's own idle packets go through `send` like any other packet
+and are recorded.
 
 | Interface | KLUG |
 | --------- | ---- |
-| open | `RESET`, so a run that was killed has not left the mode on; `PING` for the version; `DCC_EIN` (answered `OK`); 2.2 s for the track to come up; then the refresh thread |
+| open | `RESET`, so a run that was killed has not left the mode on; `PING` for the version; `DCC_EIN` (answered `OK`); 2.2 s for the track to come up; then the keep-alive thread |
 | `describe` | The `PING` answer, such as `KLUG v0.3.6 hB` |
 | `send` | `senddcc` with the XOR byte added, one packet per copy, each waited for; a packet over 17 bytes is refused |
 | `mark` | The length of the driver's own cutout list |
@@ -92,59 +101,16 @@ cutout or the packet spacing, so future tests of cutout timing and
 deliberately bad bits will need another station; or set a track
 voltage other than 10 V. It
 runs 50 to 60 packets a
-second in lockstep, so a 5,000-cutout window takes about ninety
-seconds. At that pace the KLUG puts one of its own idle packets
-between every two packets the driver sends, the copies of a `repeat`
-burst included (seen on an oscilloscope). An idle is not a
+second in lockstep. At that pace the KLUG puts one of its own idle
+packets between every two packets the driver sends, the copies of a
+`repeat` burst included (seen on an oscilloscope). An idle is not a
 packet to the decoder, so the two-copy rule for a write (RCN-214)
 still holds, but "back to back" on the KLUG means with an idle
-between.
-
-## DCC-EX over TCP, `dccex-tcp`
-
-`drivers/dccex_tcp.py`. The driver needs three things that a DCC-EX
-production release lacks. The first is packets of up to 15 bytes in
-`<M>`, which is pull request #574 on
-<https://github.com/DCC-EX/CommandStation-EX>, merged into the
-development line on 16 November 2026 and in development releases from
-5.9.23; pull request #573 in the same releases corrects the cutout
-timing on the ESP32. The second is a RailCom reader that records
-every cutout in a ring and serves it with `<J RC>`, `<J RC n>` and
-`<C RC EMPTY>`. The reader is in the public branches `railcom-gates`
-and `railcom-uart-reader` of the author's fork,
-<https://github.com/digitalloco/CommandStation-EX>, and needs a small
-hand-built receiver card on an EX-CSB1, described at
-<https://digitalloco.com/csb1-railcom-reader/>. The third is a repeat
-count `n` in `<M n b...>`, a small change on the author's bench build
-that is not yet public. Stock DCC-EX ignores the first value of `<M>`
-and sends every packet a fixed number of times, so a run on public
-code sends each packet that many times whatever the scenario asks;
-how the scenarios fare on that has not been tested. The command
-names are provisional and have not been agreed with DCC-EX, and the
-author is in discussion with the DCC-EX community about RailCom
-support.
-
-The reader's record is one line per cutout: a sequence number, the
-DCC packet bytes with their XOR byte, the channel 1 bytes, the
-channel 2 bytes and a framing flag. `<J RC>` returns the newest
-sequence number; `<J RC n>` returns every record after `n`;
-`<C RC EMPTY ON>` makes the reader record silent cutouts too.
-
-| Interface | DCC-EX |
-| --------- | ------ |
-| open | `<C RC EMPTY ON>` so silent cutouts are recorded; `<= A RAILCOM>`, `<1 A>`, `<t addr speed 1>` |
-| `describe` | `<s>`, the `<iDCC-EX ...>` line |
-| `send` | `<M n b...>`; `<X>` in the reply is a refusal; `n` is honoured only on the bench build |
-| `mark` | `<J RC>`, the trailer's `last` |
-| `cutouts` | `<J RC n>` with `n` modulo 32768; one reply is capped at about 3 kB, so the core keeps polling from the returned cursor; the XOR byte is stripped from `pkt` |
-| `power_cut` | `<0 A>`, the wait, `<1 A>`; RailCom stays on |
-| close | The open commands again, then `<C RC EMPTY OFF>` |
-
-The station puts an `<M>` packet on the rails some 20 to 25 cutouts
-(about 0.35 s) after the command, which is why the core looks for
-the packet rather than counting from the command. A USB driver for
-the same fork is planned; it would stream `<C RC STREAM ON>` into a
-buffer and serve cursors from that.
+between. The runner fills a window with pairs of an idle packet and a
+speed packet, and the KLUG adds its own idle after each, so on the
+KLUG each cutout to the decoder takes four packets where it takes two
+on other stations. A large window therefore takes about twice as
+long: a 5,000-cutout window takes some three minutes.
 
 ## A station with the open test-station protocol, `test-station`
 
@@ -157,11 +123,13 @@ line for every cutout, silent ones included: a sequence number, the
 id of the `SEND` that put the packet on the track (or `-`), the
 packet with its XOR byte, the raw channel 1 and channel 2 bytes, and
 flags. The station sends nothing of its own except its background
-packet, which the driver sets.
+packet, and the driver makes that the idle packet. An EX-CSB1 is run
+through this protocol, with the bench firmware change described in
+`docs/test-station-protocol.md`.
 
 | Interface | Protocol |
 | --------- | -------- |
-| open | `HELLO 1`, sent once more if not answered in 1.5 s; `IDLE` with the `drive` speed packet and its XOR byte, or `IDLE -` |
+| open | `HELLO 1`, sent once more if not answered in 1.5 s; `IDLE -`, so that the background packet is the idle packet |
 | `describe` | The `HELLO` reply: `name`, `fw`, `caps` |
 | `send` | `SEND <id> <n> <hex>`, the driver adding the XOR byte to the packet; the reply must carry the id; `ERR` is a refusal; after `ERR ... BUSY` the same command again after the next record, for up to 3 s |
 | `mark` | One past the last `C` record received |
@@ -193,8 +161,8 @@ TCP.
    the seven members above. Keep every protocol detail of the station
    in that file: command syntax, sequence numbers, buffer limits,
    byte order, what counts as a refusal. `zimo_klug.py` (serial) and
-   `dccex_tcp.py` (TCP) are the patterns.
-   `open_controller(name, host, port, drive, wire)` in
+   `test_station.py` (TCP) are the patterns.
+   `open_controller(name, host, port, wire)` in
    `drivers/__init__.py` maps the configured name to the class; `host`
    carries a TCP host or a serial device path, and a driver that needs
    more extends the arguments. `wire` is the run's wire log
@@ -205,13 +173,19 @@ TCP.
    tell a decoder that stayed silent from a cutout that never
    happened; a station that does not record silent cutouts needs
    that switched on, or cannot be used.
-3. Strip what the station adds. `packet` is the DCC packet as the
+3. Send only what the runner asks for. The runner sends every packet
+   to a decoder, the speed packets that fill a window included, so
+   the driver must stop any loco refresh of the station's own and
+   send nothing to a vehicle address of its own accord. Idle packets
+   are allowed: a station that needs a packet to keep the track
+   alive, or that has nothing queued, may send the idle packet.
+4. Strip what the station adds. `packet` is the DCC packet as the
    scenario sent it, without the XOR byte and without preamble; the
    runner matches it byte for byte against what it sent.
-4. Register the name in `drivers/__init__.py`, in `DRIVERS` and in
+5. Register the name in `drivers/__init__.py`, in `DRIVERS` and in
    `open_controller`, and add any options it needs to the runner's
    argument parser; keep them out of the core.
-5. Test it offline against `tests/fake_controller.py` as a pattern
+6. Test it offline against `tests/fake_controller.py` as a pattern
    for what the runner expects, then on a bench with
    `scenarios/rcn-217/channel-2/speed-dyn.json`, which only sends a speed packet.
    `pom-read` then checks that a reply arriving in a later cutout is
@@ -243,9 +217,9 @@ Two things to get right. The decoder's RailCom output must be
 presented as the bytes a receiver would see, after the 4/8 encoding,
 channel 1 and channel 2 apart, since that is what the vectors and
 the patterns are written in. And the harness must produce a cutout
-after every packet, silent or not, including any refresh packets the
-simulated station sends between steps, because a late reply is
+after every packet the runner sends, silent or not, the idle and
+speed packets that fill a window included, because a late reply is
 counted in cutouts to the address. Give the build a decoder profile
-in `decoder-railcom.toml` with `drive = "none"` in the controller table,
+in `decoder-railcom.toml`,
 name the firmware with `--firmware` so each build's results say which
 it was, and use the exit status (`../verdicts.md`).

@@ -52,8 +52,7 @@ _CALL = re.compile(
 )
 
 # The replay clock reads this many seconds at the start of the log, so
-# that "long ago" (a time of 0, as for the runner's first refresh) is
-# long ago on it too.
+# that "long ago" (a time of 0) is long ago on it too.
 START_S = 1000.0
 # How long, in real time, a sleep waits for the driver's reader thread
 # to take in the lines that became due. Only a fault reaches it.

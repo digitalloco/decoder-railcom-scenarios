@@ -2,8 +2,9 @@
 
 `FakeStation` is the protocol: it answers each command line and makes
 the C record for each cutout. Track time passes only when the driver
-reads and nothing is waiting, which then gives one background cutout,
-so a test is deterministic. `FakeLink` puts it behind the driver's
+reads and nothing is waiting, which then gives one cutout of the
+station's IDLE packet, so a test is deterministic. The station sends
+no packet of its own but that one. `FakeLink` puts it behind the driver's
 Link interface; `serve_tcp` behind a socket, for the TCP link.
 """
 
@@ -13,6 +14,8 @@ import socket
 import threading
 import time
 from collections import deque
+
+from fake_controller import ScriptedDecoder
 
 from decoder_railcom.drivers.base import Cutout
 
@@ -31,10 +34,12 @@ def _hex(data: bytes) -> str:
 
 
 class FakeStation:
-    """`script` has the same form as FakeController's: for a packet,
-    the cutouts each copy of it produces, the first being its own.
-    `background` cycles when nothing is queued; without one, the
-    station sends its IDLE packet with nothing heard.
+    """`script` and `answers` have the same form as FakeController's:
+    for a packet, the cutouts each copy of it produces, the first being
+    its own, a cutout for another packet being a late reply; and the
+    decoder's replies, in turn, to a packet the script does not cover.
+    When nothing is queued the station sends its IDLE packet, with
+    nothing heard.
 
     SEND and IDLE carry the XOR byte. The fake is a station that cannot
     send a wrong XOR byte: it answers BADXOR and sends nothing. The
@@ -43,14 +48,13 @@ class FakeStation:
     def __init__(
         self,
         script: dict[bytes, list[Cutout]] | None = None,
-        background: list[Cutout] | None = None,
+        answers: list[Cutout] | None = None,
         seq: int = 812,
         caps: str = "ID",
         busy: int = 0,
         refuse: set[bytes] | None = None,
     ) -> None:
-        self.script = script or {}
-        self.fixed_background = background
+        self.decoder = ScriptedDecoder(script or {}, answers)
         self.idle = IDLE
         self.seq = seq
         self.caps = caps
@@ -58,7 +62,10 @@ class FakeStation:
         self.refuse = refuse or set()
         self.received: list[str] = []
         self.skip = 0  # seq numbers to lose before the next record
-        self._bg = 0
+
+    @property
+    def script(self) -> dict[bytes, list[Cutout]]:
+        return self.decoder.script
 
     def record(self, sid: str, c: Cutout) -> bytes:
         self.seq = (self.seq + self.skip) % 65536
@@ -70,10 +77,6 @@ class FakeStation:
         return line.encode()
 
     def tick(self) -> bytes:
-        if self.fixed_background:
-            c = self.fixed_background[self._bg % len(self.fixed_background)]
-            self._bg += 1
-            return self.record("-", c)
         return self.record("-", self.idle)
 
     def handle(self, line: str) -> list[bytes]:
@@ -113,7 +116,7 @@ class FakeStation:
             out = [f"OK SEND {sid}".encode()]
             out += [self.tick() for _ in range(3)]  # it takes a while
             for _ in range(count):
-                for c in self.script.get(packet, [Cutout(packet, b"", b"", False)]):
+                for c in self.decoder.copy(packet):
                     own = c.packet == packet and "ID" in self.caps
                     out.append(self.record(sid if own else "-", c))
             return out
@@ -145,7 +148,7 @@ class FakeLink:
         with self.lock:
             if self.out:
                 return self.out.popleft()
-        # Nothing waiting: a background cutout, at about 2 ms each so
+        # Nothing waiting: an idle cutout, at about 2 ms each so
         # the driver's reader thread does not spin.
         # A line queued by a write meanwhile goes first, or its seq would
         # come after the tick's.
@@ -161,7 +164,7 @@ class FakeLink:
 
 def serve_tcp(station: FakeStation) -> tuple[int, threading.Thread]:
     """Serve one connection on a free localhost port; returns the port.
-    Background records go out every 5 ms, as from a track."""
+    Idle records go out every 5 ms, as from a track."""
     server = socket.create_server(("127.0.0.1", 0))
     port = server.getsockname()[1]
 

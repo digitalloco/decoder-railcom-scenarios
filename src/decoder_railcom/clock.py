@@ -4,9 +4,9 @@ On a station the clock is the host's own. When a recorded run is
 played back (drivers/replay.py), the clock is the recording's: time
 passes only as the runner sleeps or sends, and the station's lines
 come in at the times they were recorded. Every decision the runner
-takes on time (a refresh due, a deadline passed, the 0.5 s reply
-limit) is then taken at the same point as in the recording, so the
-replay sends the same lines.
+takes on time (a deadline passed, the 0.5 s reply limit) is then
+taken at the same point as in the recording, so the replay sends the
+same lines.
 
 A driver that runs on another clock says so with a `clock`
 attribute; `clock_of` gives the controller's clock, or the host's.

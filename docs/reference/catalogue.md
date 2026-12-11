@@ -513,15 +513,27 @@ time since power returned.
 Assumes: Cuts the track power, so the decoder loses any DCC-A session; a
 later scenario logs on again.
 
-**track-search-01** XF2 off after a 1.5 s power cut: address and ID 14
-in channel 2 (The search is optional, and a decoder answers only some of
+**track-search-04** speed packets to the decoder after a 1.5 s power
+cut: not judged (Not judged. On a layout the station keeps sending to
+each vehicle after a power break, so the XF2 bursts that follow come
+after packets to the decoder's own address, not after idle packets
+alone. One decoder answered no XF2 off when only idle packets came
+before it; RCN-217 5.2.3 sets no such condition.)
+
+- sends `$A $SPD`, after 1500 ms with track power off; window 10;
+  optional
+- expects ch2 `{DG}*`
+- RCN-217 5.2.3: the vehicle is cut off from the track voltage for at
+  least 1 s
+
+**track-search-01** XF2 off after the power cut: address and ID 14 in
+channel 2 (The search is optional, and a decoder answers only some of
 the packets, about one in eight on one decoder, so each burst may draw
 nothing; three bursts of 15 put 45 packets inside the 30 s after power
 returns. A pass in any burst shows the feature. The pattern does not
 check which address came back.)
 
-- sends `00 DD 02` x15, after 1500 ms with track power off; window 15;
-  optional
+- sends `00 DD 02` x15; window 15; optional
 - expects ch2 `{SYM:1,*}{SYM:2,*}{SYM:14,*}`
 - RCN-217 5.2.3: after a power break, some XF2 off packets to address 0
   are answered with the address and the time
@@ -3200,9 +3212,14 @@ still carry the previous address (advisory, U-27: no settling time is
 stated, and ADR1 in that cutout cannot show it, since ADR1 is 0x00 for
 every basic address, old or new; dcca-assign-boundaries makes the same
 check on long addresses, where ADR1 differs); two more packets with a
-window of 2 then require the new address, since ADR1 and ADR2 alternate
-and only packets to the new address count. The inserted checks are steps
-257 to 383; step numbers are never reused. CV28 bits 0 and 1 set (both
+window of 6 then require the new address (U-27: no clause says by which
+packet the new address must show; one decoder sends the previous address
+in its first ADR2 datagram after an assign, however late that datagram
+comes, so six cutouts give three ADR2 datagrams), since ADR1 and ADR2
+alternate and only packets to the new address count. The inserted checks
+are steps 257 to 383, and step 384 ends the scenario with two packets to
+the run address, so that a stale ADR2 is sent here and not in the next
+scenario; step numbers are never reused. CV28 bits 0 and 1 set (both
 channels on), bit 2 clear (no dynamic channel 1 use) and bit 3 clear (no
 ID 3 in channel 1); the decoder profile must state cv28_bit2 and
 cv28_bit3.
@@ -3225,8 +3242,9 @@ cv28_bit3.
 **dcca-address-sweep-257** first packet to address 1: ADR2 not the old
 address (U-27: the standard gives no settling time after LOGON_ASSIGN.
 ADR1 in this cutout shows nothing and passes; a DEVIATION means ADR2
-still carried the previous address. One decoder does that for one
-cutout. The same check follows every assign of the sweep.)
+still carried the previous address. One decoder does that in the first
+ADR2 datagram after an assign, however late it comes. The same check
+follows every assign of the sweep.)
 
 - sends `01 $SPD`; window 1; advisory
 - expects ch1 `{SYM:1,00}|{SYM:2,01}`
@@ -3236,7 +3254,7 @@ cutout. The same check follows every assign of the sweep.)
 
 **dcca-address-sweep-03** speed packet to address 1: ADR2 = 1
 
-- sends `01 $SPD` x2; window 2; mandatory
+- sends `01 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,01}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 - RCN-217 5.2: a DCC-A address is sent in channel 1 like a basic address
@@ -3259,7 +3277,7 @@ address
 
 **dcca-address-sweep-05** speed packet to address 2: ADR2 = 2
 
-- sends `02 $SPD` x2; window 2; mandatory
+- sends `02 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,02}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3281,7 +3299,7 @@ address
 
 **dcca-address-sweep-07** speed packet to address 3: ADR2 = 3
 
-- sends `03 $SPD` x2; window 2; mandatory
+- sends `03 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,03}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3303,7 +3321,7 @@ address
 
 **dcca-address-sweep-09** speed packet to address 4: ADR2 = 4
 
-- sends `04 $SPD` x2; window 2; mandatory
+- sends `04 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,04}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3325,7 +3343,7 @@ address
 
 **dcca-address-sweep-11** speed packet to address 5: ADR2 = 5
 
-- sends `05 $SPD` x2; window 2; mandatory
+- sends `05 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,05}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3347,7 +3365,7 @@ address
 
 **dcca-address-sweep-13** speed packet to address 6: ADR2 = 6
 
-- sends `06 $SPD` x2; window 2; mandatory
+- sends `06 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,06}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3369,7 +3387,7 @@ address
 
 **dcca-address-sweep-15** speed packet to address 7: ADR2 = 7
 
-- sends `07 $SPD` x2; window 2; mandatory
+- sends `07 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,07}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3391,7 +3409,7 @@ address
 
 **dcca-address-sweep-17** speed packet to address 8: ADR2 = 8
 
-- sends `08 $SPD` x2; window 2; mandatory
+- sends `08 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,08}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3413,7 +3431,7 @@ address
 
 **dcca-address-sweep-19** speed packet to address 9: ADR2 = 9
 
-- sends `09 $SPD` x2; window 2; mandatory
+- sends `09 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,09}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3435,7 +3453,7 @@ address
 
 **dcca-address-sweep-21** speed packet to address 10: ADR2 = 10
 
-- sends `0A $SPD` x2; window 2; mandatory
+- sends `0A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,0A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3457,7 +3475,7 @@ address
 
 **dcca-address-sweep-23** speed packet to address 11: ADR2 = 11
 
-- sends `0B $SPD` x2; window 2; mandatory
+- sends `0B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,0B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3479,7 +3497,7 @@ address
 
 **dcca-address-sweep-25** speed packet to address 12: ADR2 = 12
 
-- sends `0C $SPD` x2; window 2; mandatory
+- sends `0C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,0C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3501,7 +3519,7 @@ address
 
 **dcca-address-sweep-27** speed packet to address 13: ADR2 = 13
 
-- sends `0D $SPD` x2; window 2; mandatory
+- sends `0D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,0D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3523,7 +3541,7 @@ address
 
 **dcca-address-sweep-29** speed packet to address 14: ADR2 = 14
 
-- sends `0E $SPD` x2; window 2; mandatory
+- sends `0E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,0E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3545,7 +3563,7 @@ address
 
 **dcca-address-sweep-31** speed packet to address 15: ADR2 = 15
 
-- sends `0F $SPD` x2; window 2; mandatory
+- sends `0F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,0F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3567,7 +3585,7 @@ address
 
 **dcca-address-sweep-33** speed packet to address 16: ADR2 = 16
 
-- sends `10 $SPD` x2; window 2; mandatory
+- sends `10 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,10}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3589,7 +3607,7 @@ address
 
 **dcca-address-sweep-35** speed packet to address 17: ADR2 = 17
 
-- sends `11 $SPD` x2; window 2; mandatory
+- sends `11 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,11}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3611,7 +3629,7 @@ address
 
 **dcca-address-sweep-37** speed packet to address 18: ADR2 = 18
 
-- sends `12 $SPD` x2; window 2; mandatory
+- sends `12 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,12}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3633,7 +3651,7 @@ address
 
 **dcca-address-sweep-39** speed packet to address 19: ADR2 = 19
 
-- sends `13 $SPD` x2; window 2; mandatory
+- sends `13 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,13}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3655,7 +3673,7 @@ address
 
 **dcca-address-sweep-41** speed packet to address 20: ADR2 = 20
 
-- sends `14 $SPD` x2; window 2; mandatory
+- sends `14 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,14}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3677,7 +3695,7 @@ address
 
 **dcca-address-sweep-43** speed packet to address 21: ADR2 = 21
 
-- sends `15 $SPD` x2; window 2; mandatory
+- sends `15 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,15}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3699,7 +3717,7 @@ address
 
 **dcca-address-sweep-45** speed packet to address 22: ADR2 = 22
 
-- sends `16 $SPD` x2; window 2; mandatory
+- sends `16 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,16}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3721,7 +3739,7 @@ address
 
 **dcca-address-sweep-47** speed packet to address 23: ADR2 = 23
 
-- sends `17 $SPD` x2; window 2; mandatory
+- sends `17 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,17}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3743,7 +3761,7 @@ address
 
 **dcca-address-sweep-49** speed packet to address 24: ADR2 = 24
 
-- sends `18 $SPD` x2; window 2; mandatory
+- sends `18 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,18}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3765,7 +3783,7 @@ address
 
 **dcca-address-sweep-51** speed packet to address 25: ADR2 = 25
 
-- sends `19 $SPD` x2; window 2; mandatory
+- sends `19 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,19}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3787,7 +3805,7 @@ address
 
 **dcca-address-sweep-53** speed packet to address 26: ADR2 = 26
 
-- sends `1A $SPD` x2; window 2; mandatory
+- sends `1A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,1A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3809,7 +3827,7 @@ address
 
 **dcca-address-sweep-55** speed packet to address 27: ADR2 = 27
 
-- sends `1B $SPD` x2; window 2; mandatory
+- sends `1B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,1B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3831,7 +3849,7 @@ address
 
 **dcca-address-sweep-57** speed packet to address 28: ADR2 = 28
 
-- sends `1C $SPD` x2; window 2; mandatory
+- sends `1C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,1C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3853,7 +3871,7 @@ address
 
 **dcca-address-sweep-59** speed packet to address 29: ADR2 = 29
 
-- sends `1D $SPD` x2; window 2; mandatory
+- sends `1D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,1D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3875,7 +3893,7 @@ address
 
 **dcca-address-sweep-61** speed packet to address 30: ADR2 = 30
 
-- sends `1E $SPD` x2; window 2; mandatory
+- sends `1E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,1E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3897,7 +3915,7 @@ address
 
 **dcca-address-sweep-63** speed packet to address 31: ADR2 = 31
 
-- sends `1F $SPD` x2; window 2; mandatory
+- sends `1F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,1F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3919,7 +3937,7 @@ address
 
 **dcca-address-sweep-65** speed packet to address 32: ADR2 = 32
 
-- sends `20 $SPD` x2; window 2; mandatory
+- sends `20 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,20}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3941,7 +3959,7 @@ address
 
 **dcca-address-sweep-67** speed packet to address 33: ADR2 = 33
 
-- sends `21 $SPD` x2; window 2; mandatory
+- sends `21 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,21}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3963,7 +3981,7 @@ address
 
 **dcca-address-sweep-69** speed packet to address 34: ADR2 = 34
 
-- sends `22 $SPD` x2; window 2; mandatory
+- sends `22 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,22}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -3985,7 +4003,7 @@ address
 
 **dcca-address-sweep-71** speed packet to address 35: ADR2 = 35
 
-- sends `23 $SPD` x2; window 2; mandatory
+- sends `23 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,23}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4007,7 +4025,7 @@ address
 
 **dcca-address-sweep-73** speed packet to address 36: ADR2 = 36
 
-- sends `24 $SPD` x2; window 2; mandatory
+- sends `24 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,24}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4029,7 +4047,7 @@ address
 
 **dcca-address-sweep-75** speed packet to address 37: ADR2 = 37
 
-- sends `25 $SPD` x2; window 2; mandatory
+- sends `25 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,25}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4051,7 +4069,7 @@ address
 
 **dcca-address-sweep-77** speed packet to address 38: ADR2 = 38
 
-- sends `26 $SPD` x2; window 2; mandatory
+- sends `26 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,26}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4073,7 +4091,7 @@ address
 
 **dcca-address-sweep-79** speed packet to address 39: ADR2 = 39
 
-- sends `27 $SPD` x2; window 2; mandatory
+- sends `27 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,27}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4095,7 +4113,7 @@ address
 
 **dcca-address-sweep-81** speed packet to address 40: ADR2 = 40
 
-- sends `28 $SPD` x2; window 2; mandatory
+- sends `28 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,28}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4117,7 +4135,7 @@ address
 
 **dcca-address-sweep-83** speed packet to address 41: ADR2 = 41
 
-- sends `29 $SPD` x2; window 2; mandatory
+- sends `29 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,29}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4139,7 +4157,7 @@ address
 
 **dcca-address-sweep-85** speed packet to address 42: ADR2 = 42
 
-- sends `2A $SPD` x2; window 2; mandatory
+- sends `2A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,2A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4161,7 +4179,7 @@ address
 
 **dcca-address-sweep-87** speed packet to address 43: ADR2 = 43
 
-- sends `2B $SPD` x2; window 2; mandatory
+- sends `2B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,2B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4183,7 +4201,7 @@ address
 
 **dcca-address-sweep-89** speed packet to address 44: ADR2 = 44
 
-- sends `2C $SPD` x2; window 2; mandatory
+- sends `2C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,2C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4205,7 +4223,7 @@ address
 
 **dcca-address-sweep-91** speed packet to address 45: ADR2 = 45
 
-- sends `2D $SPD` x2; window 2; mandatory
+- sends `2D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,2D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4227,7 +4245,7 @@ address
 
 **dcca-address-sweep-93** speed packet to address 46: ADR2 = 46
 
-- sends `2E $SPD` x2; window 2; mandatory
+- sends `2E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,2E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4249,7 +4267,7 @@ address
 
 **dcca-address-sweep-95** speed packet to address 47: ADR2 = 47
 
-- sends `2F $SPD` x2; window 2; mandatory
+- sends `2F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,2F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4271,7 +4289,7 @@ address
 
 **dcca-address-sweep-97** speed packet to address 48: ADR2 = 48
 
-- sends `30 $SPD` x2; window 2; mandatory
+- sends `30 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,30}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4293,7 +4311,7 @@ address
 
 **dcca-address-sweep-99** speed packet to address 49: ADR2 = 49
 
-- sends `31 $SPD` x2; window 2; mandatory
+- sends `31 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,31}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4315,7 +4333,7 @@ address
 
 **dcca-address-sweep-101** speed packet to address 50: ADR2 = 50
 
-- sends `32 $SPD` x2; window 2; mandatory
+- sends `32 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,32}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4337,7 +4355,7 @@ address
 
 **dcca-address-sweep-103** speed packet to address 51: ADR2 = 51
 
-- sends `33 $SPD` x2; window 2; mandatory
+- sends `33 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,33}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4359,7 +4377,7 @@ address
 
 **dcca-address-sweep-105** speed packet to address 52: ADR2 = 52
 
-- sends `34 $SPD` x2; window 2; mandatory
+- sends `34 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,34}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4381,7 +4399,7 @@ address
 
 **dcca-address-sweep-107** speed packet to address 53: ADR2 = 53
 
-- sends `35 $SPD` x2; window 2; mandatory
+- sends `35 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,35}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4403,7 +4421,7 @@ address
 
 **dcca-address-sweep-109** speed packet to address 54: ADR2 = 54
 
-- sends `36 $SPD` x2; window 2; mandatory
+- sends `36 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,36}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4425,7 +4443,7 @@ address
 
 **dcca-address-sweep-111** speed packet to address 55: ADR2 = 55
 
-- sends `37 $SPD` x2; window 2; mandatory
+- sends `37 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,37}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4447,7 +4465,7 @@ address
 
 **dcca-address-sweep-113** speed packet to address 56: ADR2 = 56
 
-- sends `38 $SPD` x2; window 2; mandatory
+- sends `38 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,38}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4469,7 +4487,7 @@ address
 
 **dcca-address-sweep-115** speed packet to address 57: ADR2 = 57
 
-- sends `39 $SPD` x2; window 2; mandatory
+- sends `39 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,39}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4491,7 +4509,7 @@ address
 
 **dcca-address-sweep-117** speed packet to address 58: ADR2 = 58
 
-- sends `3A $SPD` x2; window 2; mandatory
+- sends `3A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,3A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4513,7 +4531,7 @@ address
 
 **dcca-address-sweep-119** speed packet to address 59: ADR2 = 59
 
-- sends `3B $SPD` x2; window 2; mandatory
+- sends `3B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,3B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4535,7 +4553,7 @@ address
 
 **dcca-address-sweep-121** speed packet to address 60: ADR2 = 60
 
-- sends `3C $SPD` x2; window 2; mandatory
+- sends `3C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,3C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4557,7 +4575,7 @@ address
 
 **dcca-address-sweep-123** speed packet to address 61: ADR2 = 61
 
-- sends `3D $SPD` x2; window 2; mandatory
+- sends `3D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,3D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4579,7 +4597,7 @@ address
 
 **dcca-address-sweep-125** speed packet to address 62: ADR2 = 62
 
-- sends `3E $SPD` x2; window 2; mandatory
+- sends `3E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,3E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4601,7 +4619,7 @@ address
 
 **dcca-address-sweep-127** speed packet to address 63: ADR2 = 63
 
-- sends `3F $SPD` x2; window 2; mandatory
+- sends `3F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,3F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4623,7 +4641,7 @@ address
 
 **dcca-address-sweep-129** speed packet to address 64: ADR2 = 64
 
-- sends `40 $SPD` x2; window 2; mandatory
+- sends `40 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,40}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4645,7 +4663,7 @@ address
 
 **dcca-address-sweep-131** speed packet to address 65: ADR2 = 65
 
-- sends `41 $SPD` x2; window 2; mandatory
+- sends `41 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,41}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4667,7 +4685,7 @@ address
 
 **dcca-address-sweep-133** speed packet to address 66: ADR2 = 66
 
-- sends `42 $SPD` x2; window 2; mandatory
+- sends `42 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,42}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4689,7 +4707,7 @@ address
 
 **dcca-address-sweep-135** speed packet to address 67: ADR2 = 67
 
-- sends `43 $SPD` x2; window 2; mandatory
+- sends `43 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,43}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4711,7 +4729,7 @@ address
 
 **dcca-address-sweep-137** speed packet to address 68: ADR2 = 68
 
-- sends `44 $SPD` x2; window 2; mandatory
+- sends `44 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,44}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4733,7 +4751,7 @@ address
 
 **dcca-address-sweep-139** speed packet to address 69: ADR2 = 69
 
-- sends `45 $SPD` x2; window 2; mandatory
+- sends `45 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,45}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4755,7 +4773,7 @@ address
 
 **dcca-address-sweep-141** speed packet to address 70: ADR2 = 70
 
-- sends `46 $SPD` x2; window 2; mandatory
+- sends `46 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,46}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4777,7 +4795,7 @@ address
 
 **dcca-address-sweep-143** speed packet to address 71: ADR2 = 71
 
-- sends `47 $SPD` x2; window 2; mandatory
+- sends `47 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,47}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4799,7 +4817,7 @@ address
 
 **dcca-address-sweep-145** speed packet to address 72: ADR2 = 72
 
-- sends `48 $SPD` x2; window 2; mandatory
+- sends `48 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,48}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4821,7 +4839,7 @@ address
 
 **dcca-address-sweep-147** speed packet to address 73: ADR2 = 73
 
-- sends `49 $SPD` x2; window 2; mandatory
+- sends `49 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,49}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4843,7 +4861,7 @@ address
 
 **dcca-address-sweep-149** speed packet to address 74: ADR2 = 74
 
-- sends `4A $SPD` x2; window 2; mandatory
+- sends `4A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,4A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4865,7 +4883,7 @@ address
 
 **dcca-address-sweep-151** speed packet to address 75: ADR2 = 75
 
-- sends `4B $SPD` x2; window 2; mandatory
+- sends `4B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,4B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4887,7 +4905,7 @@ address
 
 **dcca-address-sweep-153** speed packet to address 76: ADR2 = 76
 
-- sends `4C $SPD` x2; window 2; mandatory
+- sends `4C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,4C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4909,7 +4927,7 @@ address
 
 **dcca-address-sweep-155** speed packet to address 77: ADR2 = 77
 
-- sends `4D $SPD` x2; window 2; mandatory
+- sends `4D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,4D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4931,7 +4949,7 @@ address
 
 **dcca-address-sweep-157** speed packet to address 78: ADR2 = 78
 
-- sends `4E $SPD` x2; window 2; mandatory
+- sends `4E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,4E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4953,7 +4971,7 @@ address
 
 **dcca-address-sweep-159** speed packet to address 79: ADR2 = 79
 
-- sends `4F $SPD` x2; window 2; mandatory
+- sends `4F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,4F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4975,7 +4993,7 @@ address
 
 **dcca-address-sweep-161** speed packet to address 80: ADR2 = 80
 
-- sends `50 $SPD` x2; window 2; mandatory
+- sends `50 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,50}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -4997,7 +5015,7 @@ address
 
 **dcca-address-sweep-163** speed packet to address 81: ADR2 = 81
 
-- sends `51 $SPD` x2; window 2; mandatory
+- sends `51 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,51}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5019,7 +5037,7 @@ address
 
 **dcca-address-sweep-165** speed packet to address 82: ADR2 = 82
 
-- sends `52 $SPD` x2; window 2; mandatory
+- sends `52 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,52}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5041,7 +5059,7 @@ address
 
 **dcca-address-sweep-167** speed packet to address 83: ADR2 = 83
 
-- sends `53 $SPD` x2; window 2; mandatory
+- sends `53 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,53}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5063,7 +5081,7 @@ address
 
 **dcca-address-sweep-169** speed packet to address 84: ADR2 = 84
 
-- sends `54 $SPD` x2; window 2; mandatory
+- sends `54 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,54}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5085,7 +5103,7 @@ address
 
 **dcca-address-sweep-171** speed packet to address 85: ADR2 = 85
 
-- sends `55 $SPD` x2; window 2; mandatory
+- sends `55 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,55}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5107,7 +5125,7 @@ address
 
 **dcca-address-sweep-173** speed packet to address 86: ADR2 = 86
 
-- sends `56 $SPD` x2; window 2; mandatory
+- sends `56 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,56}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5129,7 +5147,7 @@ address
 
 **dcca-address-sweep-175** speed packet to address 87: ADR2 = 87
 
-- sends `57 $SPD` x2; window 2; mandatory
+- sends `57 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,57}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5151,7 +5169,7 @@ address
 
 **dcca-address-sweep-177** speed packet to address 88: ADR2 = 88
 
-- sends `58 $SPD` x2; window 2; mandatory
+- sends `58 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,58}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5173,7 +5191,7 @@ address
 
 **dcca-address-sweep-179** speed packet to address 89: ADR2 = 89
 
-- sends `59 $SPD` x2; window 2; mandatory
+- sends `59 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,59}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5195,7 +5213,7 @@ address
 
 **dcca-address-sweep-181** speed packet to address 90: ADR2 = 90
 
-- sends `5A $SPD` x2; window 2; mandatory
+- sends `5A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,5A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5217,7 +5235,7 @@ address
 
 **dcca-address-sweep-183** speed packet to address 91: ADR2 = 91
 
-- sends `5B $SPD` x2; window 2; mandatory
+- sends `5B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,5B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5239,7 +5257,7 @@ address
 
 **dcca-address-sweep-185** speed packet to address 92: ADR2 = 92
 
-- sends `5C $SPD` x2; window 2; mandatory
+- sends `5C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,5C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5261,7 +5279,7 @@ address
 
 **dcca-address-sweep-187** speed packet to address 93: ADR2 = 93
 
-- sends `5D $SPD` x2; window 2; mandatory
+- sends `5D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,5D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5283,7 +5301,7 @@ address
 
 **dcca-address-sweep-189** speed packet to address 94: ADR2 = 94
 
-- sends `5E $SPD` x2; window 2; mandatory
+- sends `5E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,5E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5305,7 +5323,7 @@ address
 
 **dcca-address-sweep-191** speed packet to address 95: ADR2 = 95
 
-- sends `5F $SPD` x2; window 2; mandatory
+- sends `5F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,5F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5327,7 +5345,7 @@ address
 
 **dcca-address-sweep-193** speed packet to address 96: ADR2 = 96
 
-- sends `60 $SPD` x2; window 2; mandatory
+- sends `60 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,60}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5349,7 +5367,7 @@ address
 
 **dcca-address-sweep-195** speed packet to address 97: ADR2 = 97
 
-- sends `61 $SPD` x2; window 2; mandatory
+- sends `61 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,61}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5371,7 +5389,7 @@ address
 
 **dcca-address-sweep-197** speed packet to address 98: ADR2 = 98
 
-- sends `62 $SPD` x2; window 2; mandatory
+- sends `62 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,62}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5393,7 +5411,7 @@ address
 
 **dcca-address-sweep-199** speed packet to address 99: ADR2 = 99
 
-- sends `63 $SPD` x2; window 2; mandatory
+- sends `63 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,63}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5415,7 +5433,7 @@ address
 
 **dcca-address-sweep-201** speed packet to address 100: ADR2 = 100
 
-- sends `64 $SPD` x2; window 2; mandatory
+- sends `64 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,64}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5437,7 +5455,7 @@ address
 
 **dcca-address-sweep-203** speed packet to address 101: ADR2 = 101
 
-- sends `65 $SPD` x2; window 2; mandatory
+- sends `65 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,65}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5459,7 +5477,7 @@ address
 
 **dcca-address-sweep-205** speed packet to address 102: ADR2 = 102
 
-- sends `66 $SPD` x2; window 2; mandatory
+- sends `66 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,66}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5481,7 +5499,7 @@ address
 
 **dcca-address-sweep-207** speed packet to address 103: ADR2 = 103
 
-- sends `67 $SPD` x2; window 2; mandatory
+- sends `67 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,67}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5503,7 +5521,7 @@ address
 
 **dcca-address-sweep-209** speed packet to address 104: ADR2 = 104
 
-- sends `68 $SPD` x2; window 2; mandatory
+- sends `68 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,68}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5525,7 +5543,7 @@ address
 
 **dcca-address-sweep-211** speed packet to address 105: ADR2 = 105
 
-- sends `69 $SPD` x2; window 2; mandatory
+- sends `69 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,69}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5547,7 +5565,7 @@ address
 
 **dcca-address-sweep-213** speed packet to address 106: ADR2 = 106
 
-- sends `6A $SPD` x2; window 2; mandatory
+- sends `6A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,6A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5569,7 +5587,7 @@ address
 
 **dcca-address-sweep-215** speed packet to address 107: ADR2 = 107
 
-- sends `6B $SPD` x2; window 2; mandatory
+- sends `6B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,6B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5591,7 +5609,7 @@ address
 
 **dcca-address-sweep-217** speed packet to address 108: ADR2 = 108
 
-- sends `6C $SPD` x2; window 2; mandatory
+- sends `6C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,6C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5613,7 +5631,7 @@ address
 
 **dcca-address-sweep-219** speed packet to address 109: ADR2 = 109
 
-- sends `6D $SPD` x2; window 2; mandatory
+- sends `6D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,6D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5635,7 +5653,7 @@ address
 
 **dcca-address-sweep-221** speed packet to address 110: ADR2 = 110
 
-- sends `6E $SPD` x2; window 2; mandatory
+- sends `6E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,6E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5657,7 +5675,7 @@ address
 
 **dcca-address-sweep-223** speed packet to address 111: ADR2 = 111
 
-- sends `6F $SPD` x2; window 2; mandatory
+- sends `6F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,6F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5679,7 +5697,7 @@ address
 
 **dcca-address-sweep-225** speed packet to address 112: ADR2 = 112
 
-- sends `70 $SPD` x2; window 2; mandatory
+- sends `70 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,70}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5701,7 +5719,7 @@ address
 
 **dcca-address-sweep-227** speed packet to address 113: ADR2 = 113
 
-- sends `71 $SPD` x2; window 2; mandatory
+- sends `71 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,71}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5723,7 +5741,7 @@ address
 
 **dcca-address-sweep-229** speed packet to address 114: ADR2 = 114
 
-- sends `72 $SPD` x2; window 2; mandatory
+- sends `72 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,72}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5745,7 +5763,7 @@ address
 
 **dcca-address-sweep-231** speed packet to address 115: ADR2 = 115
 
-- sends `73 $SPD` x2; window 2; mandatory
+- sends `73 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,73}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5767,7 +5785,7 @@ address
 
 **dcca-address-sweep-233** speed packet to address 116: ADR2 = 116
 
-- sends `74 $SPD` x2; window 2; mandatory
+- sends `74 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,74}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5789,7 +5807,7 @@ address
 
 **dcca-address-sweep-235** speed packet to address 117: ADR2 = 117
 
-- sends `75 $SPD` x2; window 2; mandatory
+- sends `75 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,75}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5811,7 +5829,7 @@ address
 
 **dcca-address-sweep-237** speed packet to address 118: ADR2 = 118
 
-- sends `76 $SPD` x2; window 2; mandatory
+- sends `76 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,76}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5833,7 +5851,7 @@ address
 
 **dcca-address-sweep-239** speed packet to address 119: ADR2 = 119
 
-- sends `77 $SPD` x2; window 2; mandatory
+- sends `77 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,77}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5855,7 +5873,7 @@ address
 
 **dcca-address-sweep-241** speed packet to address 120: ADR2 = 120
 
-- sends `78 $SPD` x2; window 2; mandatory
+- sends `78 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,78}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5877,7 +5895,7 @@ address
 
 **dcca-address-sweep-243** speed packet to address 121: ADR2 = 121
 
-- sends `79 $SPD` x2; window 2; mandatory
+- sends `79 $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,79}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5899,7 +5917,7 @@ address
 
 **dcca-address-sweep-245** speed packet to address 122: ADR2 = 122
 
-- sends `7A $SPD` x2; window 2; mandatory
+- sends `7A $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,7A}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5921,7 +5939,7 @@ address
 
 **dcca-address-sweep-247** speed packet to address 123: ADR2 = 123
 
-- sends `7B $SPD` x2; window 2; mandatory
+- sends `7B $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,7B}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5943,7 +5961,7 @@ address
 
 **dcca-address-sweep-249** speed packet to address 124: ADR2 = 124
 
-- sends `7C $SPD` x2; window 2; mandatory
+- sends `7C $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,7C}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5965,7 +5983,7 @@ address
 
 **dcca-address-sweep-251** speed packet to address 125: ADR2 = 125
 
-- sends `7D $SPD` x2; window 2; mandatory
+- sends `7D $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,7D}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -5987,7 +6005,7 @@ address
 
 **dcca-address-sweep-253** speed packet to address 126: ADR2 = 126
 
-- sends `7E $SPD` x2; window 2; mandatory
+- sends `7E $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,7E}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -6009,7 +6027,7 @@ address
 
 **dcca-address-sweep-255** speed packet to address 127: ADR2 = 127
 
-- sends `7F $SPD` x2; window 2; mandatory
+- sends `7F $SPD` x2; window 6; mandatory
 - expects ch1 `{SYM:2,7F}`
 - RCN-217 5.2, Table 11: ADR2 carries the basic address A6..A0
 
@@ -6019,6 +6037,16 @@ address
 - expects ch1 `{SYM:13,*}`, ch2 `{CODE}{6}`
 - RCN-218 3.6: the decoder answers in the cutout directly after
   LOGON_ASSIGN
+
+**dcca-address-sweep-384** two packets to the run address after the
+assign back: not judged (Not judged. A decoder that keeps the previous
+address for its first ADR2 datagram sends it here, so that it does not
+show in the next scenario's channel 1 checks.)
+
+- sends `$A $SPD` x2; window 2; optional, always
+- expects ch2 `{DG}*`
+- RCN-217 5.2: a vehicle decoder sends its address in channel 1, ADR1
+  and ADR2 in turn
 
 ### `dcca-assign-boundaries`
 

@@ -208,11 +208,19 @@ until it sees the packet it sent, which allows for a station that
 queues the packet behind its own traffic; if the packet never
 appears within 3 s the step is an `ERROR`. For a step that does not
 send the count starts at the cutout after the previous step's match.
-Only cutouts after packets to the same address count, whoever sent
-those packets: the station's own refresh of a running loco, or a
-later step's packets. The address is the first packet byte (254 for
-DCC-A, 128 to 191 for an accessory) or the 14-bit long address for
-192 to 231.
+Only cutouts after packets to the same address count. The address is
+the first packet byte (254 for DCC-A, 128 to 191 for an accessory)
+or the 14-bit long address for 192 to 231.
+
+Most steps send one or two copies and ask for a window of ten or
+more, so the window fills only if more packets go to the address.
+The harness sends them, and it sends them by one rule on every
+station: after the step's own packets, one speed packet to the
+step's address for each cutout the window still lacks, each with an
+idle packet before it, and nothing more. Between steps the station
+sends idle packets only. The rule, with its table, is under "How a
+window is judged" below; another harness must follow it to give the
+same verdicts.
 
 `cites` names each clause the step checks, as `document` (standard
 and edition, `RCN-218 2026-07-27`), `clause` and `item`, the latter a
@@ -445,6 +453,49 @@ one verdict.
 | `ERROR` | The controller refused the packet, or the station reported no cutout for it; the scenario stops |
 | `NOT_RUN` | An earlier step this one depends on failed, an earlier check named in `unless` passed, or the decoder profile lacks a value or fact the scenario needs |
 
+The window is filled by one rule, the same on every station,
+because a decoder answers in the cutouts of the packets it is sent,
+and another harness must send the same packets to give the same
+verdicts. A decoder may answer a CV read in the cutout after the
+next packet to its address (RCN-217 5.1.1), so a window needs
+packets to the address after the step's own. The harness sends
+them; the station sends nothing to a vehicle address of its own
+accord.
+
+| Situation | What goes on the track |
+| --------- | ---------------------- |
+| Nothing to send | Idle packets, from the station |
+| A step's own packets | As the step says |
+| Window no larger than the copies sent | Nothing more |
+| Window larger than the copies sent | Idle, speed, idle, speed, up to the count |
+| Step without `send` | Idle, speed, for what the window lacks |
+| CV read or write with no match yet | Batches of four idle and speed pairs |
+| Step to an address that is not a vehicle's | Nothing more |
+
+The speed packet is the address bytes of the packet the step sent,
+followed by the bytes of `$SPD` from the decoder profile. For a step
+without `send` the address is that of the last packet the scenario
+sent. An address that is not a vehicle's is never fed: DCC-A at 254,
+an accessory, broadcast and the idle packet. A DCC-A step whose
+window is larger than its copies therefore gets only the cutouts of
+its own copies.
+
+The count is fixed when the step starts. For a step with `send`
+it is the window less the copies sent. For a step without `send` it
+is the window less the cutouts after packets to the address (or to
+any vehicle, with `cutouts_after: "vehicle"`) that were read and not
+used by the step before, less the speed packets sent whose cutouts
+have not yet come in. The harness keeps at most four speed packets
+ahead of the cutouts it has read. The idle packet before each speed
+packet keeps two packets to the decoder from going out back to back:
+RCN-211 section 6 requires a decoder to handle packets to its
+address only when they are at least 5 ms apart, and RCN-211 4.2
+names the idle packet as the way to make that gap. The copies of one
+step still go back to back, as the step says. The one exception to
+the fixed count is the reply-time rule below. The cutouts of the
+speed packets count in the window like any other, and they are in
+the results and the vectors.
+
 A silence check is written with both patterns empty and `match: all`,
 so that one silent cutout among several does not hide a reply in the
 other. `NO_REPLY` is kept apart from `FAIL` because it says nothing
@@ -463,11 +514,14 @@ address) and passes on any one matching cutout:
 - If the `cutout_window` holds no match, the runner reads on until
   0.5 s have passed since it saw the sent packet's cutout, and judges
   every cutout read. A match in a later cutout passes the step.
-- If the step's address is not the run address, the runner sends the
-  run's speed packet (`$SPD`) to that address while it waits, at most
-  one every 50 ms, so that the decoder has cutouts to answer in. At
-  the run address the station's own refresh does this. These packets
-  and their cutouts are in the vectors like any others.
+- While it reads on, the runner keeps the decoder addressed, so that
+  it has cutouts to answer in: each time no speed packet is owed and
+  none is in flight, it sends four more pairs of an idle packet and
+  the step's speed packet. The reading ends at the first match. Up
+  to three of these packets may then still be on their way; the
+  runner waits for their cutouts before the step ends, so that the
+  next step starts with none outstanding. These packets and their
+  cutouts are in the vectors like any others.
 
 The rule follows from what the step sent. It does not apply to a
 `match: all` step, so a silence check is not lengthened, nor to a

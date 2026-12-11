@@ -7,20 +7,12 @@
 
 [controller]
 # The driver for the command station (src/decoder_railcom/drivers/).
-# A ZIMO KLUG on USB: "host" is its serial device (/dev/ttyACM0 on
-# Linux, /dev/cu.usbmodem... on macOS, COM3 on Windows). The driver
-# keeps the loco refreshed itself, so "drive" is the address it
-# sends to between scenario packets.
+# The runner sends every packet itself; between them the station sends
+# idle packets only. A ZIMO KLUG on USB: "host" is its serial device
+# (/dev/ttyACM0 on Linux, /dev/cu.usbmodem... on macOS, COM3 on
+# Windows).
 driver = "zimo-klug"
 host = "/dev/ttyACM0"
-# A loco the station keeps running before and after the run, as
-# "ADDR:SPEED", or "none" to leave the track alone.
-drive = "3:20"
-# The DCC-EX driver needs a bench build of CommandStation-EX with a
-# RailCom reader that is in no release (docs/reference/controllers.md).
-# driver = "dccex-tcp"
-# host = "192.168.1.50"
-# port = 2560
 # A station that speaks the open test-station protocol over TCP
 # (docs/reference/controllers.md): "host" is its TCP host with "port",
 # or "replay:runs/<run>/wire.log" to play a recorded run back.
@@ -55,9 +47,10 @@ long_address = 1234
 # such as a user identification CV (RCN-225). pom-write-benign writes
 # it and puts the original back. Leave out to skip that scenario.
 benign_cv = 105
-# The speed instruction for every speed packet a scenario sends: "3F 95"
-# (the default) is speed 20 forward in 128 steps; "3F 80" stops, for a
-# run that must not move anything. Pair it with drive = "ADDR:0".
+# The speed instruction for every speed packet the runner sends, a
+# scenario's own and those that fill a step's window: "3F 95" (the
+# default) is speed 20 forward in 128 steps. For a run that must not
+# move anything, set it to the stop packet "3F 80".
 # speed = "3F 80"
 # Seconds to wait after a step's power cut before its packet, while
 # the decoder starts up (default 3; one decoder needed 2.2).
