@@ -406,6 +406,22 @@ class Interrupted(Exception):
         self.results = results
 
 
+def send_copies(ctl: Controller, packet: bytes, copies: int) -> None:
+    """Send the copies of a step's packet. An idle packet goes between
+    two copies, so that the copies are more than 5 ms apart: RCN-211 6
+    obliges a decoder to take packets to its address only then, and
+    RCN-214 2.4 lets the two copies of a CV write be apart as long as
+    no other packet to the decoder comes between. DCC-A packets
+    (address 254) go back to back, as RCN-218 1.2 allows."""
+    if packet_kind(packet) == "dcca":
+        ctl.send(packet, copies)
+        return
+    for n in range(copies):
+        if n:
+            ctl.send(IDLE_PACKET, 1)
+        ctl.send(packet, 1)
+
+
 class Feeder:
     """The speed packets that fill a step's window.
 
@@ -698,7 +714,7 @@ def retry_send(
     progress: Callable[[int, int], None] | None = None,
 ) -> Stream | None:
     """Send a CV read, or a restore write, that drew no matching reply
-    again, as back-to-back copies, until one passes or the retries run
+    again, as copies (send_copies), until one passes or the retries run
     out. Each goes in
     res.retries; res.verdict is left alone. Returns the stream after the
     last retry, or None if none was sent."""
@@ -708,7 +724,7 @@ def retry_send(
     for _ in range(1, retry.max_retries + 1):
         stream = Stream(ctl, ctl.mark(), progress)
         try:
-            ctl.send(sent, retry.repeat)
+            send_copies(ctl, sent, retry.repeat)
             spd = parse_hex(values["SPD"])
             stream.feed(sent, retry.repeat, spd, res.step.cutout_window)
         except LinkLost:
@@ -818,7 +834,7 @@ def run_scenario(
                         out.wire_note(f"power back; waiting {power_up_s} s")
                         clock_of(ctl).sleep(power_up_s)
                     stream = Stream(ctl, ctl.mark(), out.progress)
-                    ctl.send(sent, step.send.repeat)
+                    send_copies(ctl, sent, step.send.repeat)
                     stream.feed(
                         sent,
                         step.send.repeat,

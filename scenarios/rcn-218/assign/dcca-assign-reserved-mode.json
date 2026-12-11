@@ -203,7 +203,8 @@
           "item": "a message with a reserved mode is ignored, so no address is assigned"
         }
       ],
-      "level": "mandatory"
+      "level": "mandatory",
+      "needs": "LOGON_ASSIGN with mode 01 to the long address: ignored"
     },
     {
       "id": "dcca-assign-reserved-mode-10",

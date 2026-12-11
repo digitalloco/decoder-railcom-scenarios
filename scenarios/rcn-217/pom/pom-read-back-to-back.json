@@ -6,7 +6,7 @@
   "depth": "triage",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "Read only. The first six steps read each CV slowly, twice, and capture the values; the last four read the same CVs back to back with two copies each and expect each reply to match its own CV. A reply that lags one command behind would carry the previous CV's value. CV7 (version), CV8 (maker) and CV29 (configuration) differ from one another on almost every decoder; if two of the captured values happen to be equal, a lag between those two reads would not show, which the captured values make plain.",
+  "notes": "Read only. The first six steps read each CV slowly, twice, and capture the values; the last four read the same CVs one straight after another, two copies each with an idle packet between the copies (RCN-211 6), and expect each reply to match its own CV. A reply that lags one command behind would carry the previous CV's value. CV7 (version), CV8 (maker) and CV29 (configuration) differ from one another on almost every decoder; if two of the captured values happen to be equal, a lag between those two reads would not show, which the captured values make plain.",
   "steps": [
     {
       "id": "pom-read-back-to-back-01",

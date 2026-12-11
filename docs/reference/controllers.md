@@ -14,7 +14,7 @@ every station.
 | Member | Does |
 | ------ | ---- |
 | `describe()` | Name, transport and firmware build for the results file |
-| `send(packet, repeat)` | Puts the packet, without its XOR byte, on the rails `repeat` times back to back; raises `ControllerError` if the station refuses it |
+| `send(packet, repeat)` | Puts the packet, without its XOR byte, on the rails `repeat` times back to back; raises `ControllerError` if the station refuses it. The runner calls it with more than one copy only for DCC-A packets: the copies of any other packet go one call each, with an idle packet between |
 | `mark()` | A cursor at the next cutout to happen |
 | `cutouts(since)` | Every cutout from the cursor, oldest first, silent ones included, and the cursor to continue from |
 | `power_cut(seconds)` | Takes the track power off for that long and puts it back, with RailCom still on |

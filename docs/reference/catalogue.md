@@ -31,10 +31,11 @@ channel, as broadcast-silent checks for a speed packet.
 
 Assumes: Every vehicle decoder on the track acts on these packets: all
 functions go off and the loco stops. The scenario does not put the
-functions back, and the runner's drive refresh restarts the loco after
-the emergency stops, which come last. RCN-217 3 and 4.1 allow no reply
-to address 0, whatever the instruction. The time and capability packets
-to address 0 are in silence-other-addresses and are not repeated here.
+functions back, and the speed packets that the runner sends in later
+steps restart the loco after the emergency stops, which come last.
+RCN-217 3 and 4.1 allow no reply to address 0, whatever the instruction.
+The time and capability packets to address 0 are in silence-other-
+addresses and are not repeated here.
 
 **broadcast-other-silent-01** function group F0 to F4 off to address 0:
 both channels silent
@@ -100,9 +101,10 @@ channels silent
 address 0: no reply on either channel.
 
 Assumes: Every vehicle decoder on the track receives the profile's speed
-instruction ($SPD): by default speed 20 forward in 128 steps, the speed
-the runner's default drive keeps loco 3 at, or a stop. With another
-drive setting a loco changes speed until the station's next refresh.
+instruction ($SPD): by default speed 20 forward in 128 steps, or a stop.
+The runner fills its windows with the same instruction, so the decoder
+under test keeps the speed it already has; any other loco on the track
+takes that speed and keeps it.
 
 **broadcast-silent-01** broadcast speed packet: no reply on either
 channel
@@ -714,14 +716,14 @@ packets to the decoder's own address, every one carrying something in
 channel 2: a soak of the rule that the addressed decoder always answers.
 
 Assumes: One step, 5,000 cutouts, about a minute on the bench. The
-station keeps sending packets to the decoder's address (the runner's
-drive setting) so the window fills; the step counts only cutouts after
-packets to that address. Every such cutout must hold at least one
-datagram or an acknowledgement in channel 2 (RCN-217 3.1 and 4.1); one
-silent cutout fails the step and its position is in the detail line. The
-vectors file keeps all 5,000 cutouts. A full-layer run is the place for
-this; the triage scenario speed-dyn checks the same rule on two cutouts.
-CV28 bit 1 set (channel 2 on).
+runner keeps sending speed packets to the decoder's address, each with
+an idle packet before it, so the window fills; the step counts only
+cutouts after packets to that address. Every such cutout must hold at
+least one datagram or an acknowledgement in channel 2 (RCN-217 3.1 and
+4.1); one silent cutout fails the step and its position is in the detail
+line. The vectors file keeps all 5,000 cutouts. A full-layer run is the
+place for this; the triage scenario speed-dyn checks the same rule on
+two cutouts. CV28 bit 1 set (channel 2 on).
 
 **reply-soak-01** speed packets: channel 2 answered in every one of
 5,000 own cutouts
@@ -946,10 +948,10 @@ itself. Reading B: in the cutout after a later packet to the address, as
 
 Assumes: Reads CV8 three times; nothing is written. The second read
 expects no value in its own cutout and the watch after it looks for the
-value in the cutouts of the packets the station sends next, which the
-drive setting keeps coming. A decoder that answers in the first cutout
-every time gives reading A twice and no B; one that always answers late
-gives A absent and B.
+value in the cutouts of the speed packets that the runner sends next to
+fill the window. A decoder that answers in the first cutout every time
+gives reading A twice and no B; one that always answers late gives A
+absent and B.
 
 **pom-id0-late-01** POM read CV8: the value in the cutout after the read
 itself
@@ -1342,13 +1344,13 @@ of the CV its own command named, never the value of the command before
 it.
 
 Assumes: Read only. The first six steps read each CV slowly, twice, and
-capture the values; the last four read the same CVs back to back with
-two copies each and expect each reply to match its own CV. A reply that
-lags one command behind would carry the previous CV's value. CV7
-(version), CV8 (maker) and CV29 (configuration) differ from one another
-on almost every decoder; if two of the captured values happen to be
-equal, a lag between those two reads would not show, which the captured
-values make plain.
+capture the values; the last four read the same CVs one straight after
+another, two copies each with an idle packet between the copies (RCN-211
+6), and expect each reply to match its own CV. A reply that lags one
+command behind would carry the previous CV's value. CV7 (version), CV8
+(maker) and CV29 (configuration) differ from one another on almost every
+decoder; if two of the captured values happen to be equal, a lag between
+those two reads would not show, which the captured values make plain.
 
 **pom-read-back-to-back-01** read CV7 slowly: captured
 
@@ -2341,9 +2343,10 @@ with it
 decoder sends, one step for each live value: speed, load, temperature,
 track voltage, containers, reception statistics and direction.
 
-Assumes: The station keeps sending packets to the decoder's address (the
-drive setting), so that the 5000 cutouts come within the runner's
-timeout; a variable not seen takes about two minutes.
+Assumes: The runner keeps sending speed packets to the decoder's
+address, each with an idle packet before it, so that the 5000 cutouts
+come within the runner's timeout; a variable not seen takes about two
+minutes.
 
 **dyn-variables-01** DYN real speed, DV 0 or 1 (Each step watches up to
 5000 cutouts to the decoder's address for one variable, because one
@@ -2412,10 +2415,11 @@ voltage, containers, reception statistics and direction. The triage
 sibling of dyn-variables: a 1,000-cutout window per variable, so a
 variable not seen here is weak evidence only.
 
-Assumes: The station keeps sending packets to the decoder's address (the
-drive setting), so that the 1,000 cutouts come within the runner's
-timeout; a variable not seen takes about 25 s. A run below the full
-layer reports the live-value columns as tbd, not no, for this reason.
+Assumes: The runner keeps sending speed packets to the decoder's
+address, each with an idle packet before it, so that the 1,000 cutouts
+come within the runner's timeout; a variable not seen takes about 25 s.
+A run below the full layer reports the live-value columns as tbd, not
+no, for this reason.
 
 **dyn-variables-lite-01** DYN real speed, DV 0 or 1 (Each step watches
 up to 1,000 cutouts to the decoder's address for one variable. DYN is
@@ -2485,12 +2489,12 @@ the 24-bit CV address and the value; XF3 off is answered and ends the
 scenario.
 
 Assumes: CV-Auto is optional; ID13 capability bit 16 says whether it is
-offered. The station must keep addressing the decoder (the drive
-setting) so that it has channel 2 to send in. XF3 off is always sent at
-the end. RCN-217 Table 6 gives CV-Auto ID 12 and the 5.7 box draws it
-with ID 4 (U-02); both are accepted in the stream step and the vectors
-show which came. Whether the stream stops after XF3 off is tentative-
-cvauto-after-off (U-14).
+offered. The decoder must be addressed again and again so that it has
+channel 2 to send in; the runner's speed packets, which fill each
+window, do that. XF3 off is always sent at the end. RCN-217 Table 6
+gives CV-Auto ID 12 and the 5.7 box draws it with ID 4 (U-02); both are
+accepted in the stream step and the vectors show which came. Whether the
+stream stops after XF3 off is tentative-cvauto-after-off (U-14).
 
 **cv-auto-stream-01** XF3 on: answered in channel 2 (Sent as RCN-212
 2.3.5 codes on, bit 7 of the second byte set; 5.7 prints on and off the
@@ -2528,9 +2532,10 @@ to, or may go on, as the same clause also allows.
 
 Assumes: CV-Auto is optional; the stream step shows whether the decoder
 offers it, and the watch after XF3 off needs that step to have passed.
-The station must keep addressing the decoder (the drive setting) so that
-it has channel 2 to send in. XF3 off is always sent. Readings for U-14:
-A, the stream stops after XF3 off; B, CV-Auto datagrams may still come.
+The decoder must be addressed again and again so that it has channel 2
+to send in; the runner's speed packets, which fill each window, do that.
+XF3 off is always sent. Readings for U-14: A, the stream stops after XF3
+off; B, CV-Auto datagrams may still come.
 
 **cvauto-after-off-01** XF3 on: answered in channel 2 (Sent as RCN-212
 2.3.5 codes on, bit 7 of the second byte set (tentative-xf3-encoding,
@@ -2850,7 +2855,8 @@ discarded, no reply
 **dcca-bad-crc-05** speed packet to the long address after the bad
 assign: channel 2 silent
 
-- sends `$L $SPD` x2; window 2; mandatory
+- sends `$L $SPD` x2; window 2; mandatory, needs `LOGON_ASSIGN to the
+  long address with a wrong CRC: discarded, no reply`
 - expects silent, in every cutout of the window
 - RCN-218 1.4 a: a discarded packet has no effect
 - RCN-217 3: only the addressed decoder uses channel 2
@@ -6507,7 +6513,8 @@ address: ignored
 **dcca-assign-reserved-mode-09** speed packet to the long address after
 mode 01: channel 2 silent
 
-- sends `$L $SPD` x2; window 2; mandatory
+- sends `$L $SPD` x2; window 2; mandatory, needs `LOGON_ASSIGN with mode
+  01 to the long address: ignored`
 - expects silent, in every cutout of the window
 - RCN-218 3.6: a message with a reserved mode is ignored, so no address
   is assigned

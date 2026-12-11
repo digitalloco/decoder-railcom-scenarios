@@ -7,7 +7,7 @@
   "status": "firm",
   "slow": true,
   "decoder": "vehicle",
-  "notes": "The station keeps sending packets to the decoder's address (the drive setting), so that the 5000 cutouts come within the runner's timeout; a variable not seen takes about two minutes.",
+  "notes": "The runner keeps sending speed packets to the decoder's address, each with an idle packet before it, so that the 5000 cutouts come within the runner's timeout; a variable not seen takes about two minutes.",
   "steps": [
     {
       "id": "dyn-variables-01",

@@ -78,6 +78,52 @@ def quick_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(runner, "REPLY_TIME_S", 0.0)
 
 
+@pytest.fixture(autouse=True)
+def copies_in_one_send(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake controllers model a decoder that counts the copies of
+    one send, so they are given a step's copies as one call. The idle
+    packet the runner puts between copies has its own tests
+    (test_send_copies_*), which call the real function."""
+
+    def as_one_send(ctl: Any, packet: bytes, copies: int) -> None:
+        ctl.send(packet, copies)
+
+    monkeypatch.setattr(runner, "send_copies", as_one_send)
+
+
+SEND_COPIES = runner.send_copies
+
+
+def test_send_copies_puts_an_idle_between_copies() -> None:
+    ctl = FakeController({})
+    pom = bytes.fromhex("03EC0607")
+    SEND_COPIES(ctl, pom, 3)
+    idle = (runner.IDLE_PACKET, 1)
+    assert ctl.sent == [(pom, 1), idle, (pom, 1), idle, (pom, 1)]
+
+
+def test_send_copies_of_one_packet_adds_nothing() -> None:
+    ctl = FakeController({})
+    SEND_COPIES(ctl, bytes.fromhex("033F95"), 1)
+    assert ctl.sent == [(bytes.fromhex("033F95"), 1)]
+
+
+def test_send_copies_leaves_dcc_a_back_to_back() -> None:
+    ctl = FakeController({})
+    logon = bytes.fromhex("FEFC1234")
+    SEND_COPIES(ctl, logon, 10)
+    assert ctl.sent == [(logon, 10)]
+
+
+def test_send_copies_spaces_broadcast_and_long_addresses() -> None:
+    ctl = FakeController({})
+    idle = (runner.IDLE_PACKET, 1)
+    for packet in (bytes.fromhex("0080"), bytes.fromhex("C4D23F95")):
+        ctl.sent.clear()
+        SEND_COPIES(ctl, packet, 2)
+        assert ctl.sent == [(packet, 1), idle, (packet, 1)]
+
+
 def full(pattern: str, text: str, decoder: str = "vehicle") -> bool:
     return compile_pattern(pattern, decoder).fullmatch(text) is not None
 

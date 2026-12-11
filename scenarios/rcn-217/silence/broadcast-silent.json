@@ -6,7 +6,7 @@
   "depth": "triage",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "Every vehicle decoder on the track receives the profile's speed instruction ($SPD): by default speed 20 forward in 128 steps, the speed the runner's default drive keeps loco 3 at, or a stop. With another drive setting a loco changes speed until the station's next refresh.",
+  "notes": "Every vehicle decoder on the track receives the profile's speed instruction ($SPD): by default speed 20 forward in 128 steps, or a stop. The runner fills its windows with the same instruction, so the decoder under test keeps the speed it already has; any other loco on the track takes that speed and keeps it.",
   "steps": [
     {
       "id": "broadcast-silent-01",

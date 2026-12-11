@@ -125,7 +125,8 @@
           "item": "only the addressed decoder uses channel 2"
         }
       ],
-      "level": "mandatory"
+      "level": "mandatory",
+      "needs": "LOGON_ASSIGN to the long address with a wrong CRC: discarded, no reply"
     },
     {
       "id": "dcca-bad-crc-06",

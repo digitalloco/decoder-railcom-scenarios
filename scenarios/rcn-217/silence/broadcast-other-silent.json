@@ -6,7 +6,7 @@
   "depth": "triage",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "Every vehicle decoder on the track acts on these packets: all functions go off and the loco stops. The scenario does not put the functions back, and the runner's drive refresh restarts the loco after the emergency stops, which come last. RCN-217 3 and 4.1 allow no reply to address 0, whatever the instruction. The time and capability packets to address 0 are in silence-other-addresses and are not repeated here.",
+  "notes": "Every vehicle decoder on the track acts on these packets: all functions go off and the loco stops. The scenario does not put the functions back, and the speed packets that the runner sends in later steps restart the loco after the emergency stops, which come last. RCN-217 3 and 4.1 allow no reply to address 0, whatever the instruction. The time and capability packets to address 0 are in silence-other-addresses and are not repeated here.",
   "steps": [
     {
       "id": "broadcast-other-silent-01",

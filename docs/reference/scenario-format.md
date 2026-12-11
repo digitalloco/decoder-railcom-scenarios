@@ -186,7 +186,10 @@ file order. The `name` is for a reader; it may repeat in a file.
 `send` is the DCC packet to put on the rails, as `{"packet": "03 E4
 07 00", "repeat": 1}`: the address and data bytes in hex, without the
 XOR check byte, which the driver or the station adds, and how
-many times to send it back to back (default 1, at most 15). A hex
+many times to send it (default 1, at most 15). The harness puts one
+idle packet between two copies, except between DCC-A packets (address
+254), which go back to back; "How a window is judged" below gives
+the clauses. A hex
 digit written before a `$` name, as in `D$MH`, makes one byte from
 that digit and the name's nibble. Nothing in a scenario
 names a command station; the driver turns the bytes into whatever
@@ -491,7 +494,14 @@ packet keeps two packets to the decoder from going out back to back:
 RCN-211 section 6 requires a decoder to handle packets to its
 address only when they are at least 5 ms apart, and RCN-211 4.2
 names the idle packet as the way to make that gap. The copies of one
-step still go back to back, as the step says. The one exception to
+step get an idle packet between them for the same reason. A CV write
+still counts as sent twice: RCN-214 2.4 says that the two packets
+need not follow each other directly on the track, and that only
+another packet to the same decoder between them cancels the write.
+An idle packet is not a packet to the decoder. For an XPOM write
+this is a reading of RCN-214 4 (U-40 in `coverage.md`). DCC-A packets (address
+254) are the exception and go back to back, because RCN-218 1.2 says
+that no minimum gap applies between its messages. The one exception to
 the fixed count is the reply-time rule below. The cutouts of the
 speed packets count in the window like any other, and they are in
 the results and the vectors.
@@ -536,13 +546,13 @@ Scenarios send a CV read once, as RCN-214 describes a read, and the
 step's verdict always comes from that single send. Some decoders
 answer a read only when it is repeated, though: one decoder answered
 a POM read of some CVs only when the packet came as three
-back-to-back copies. Without its value, a scenario that captures a CV
+copies. Without its value, a scenario that captures a CV
 before writing it stops, and every later step goes unrun.
 
 So the runner, not the scenario, applies one rule: a step that sent a
 POM or XPOM read (instruction `1110-01xx` after a loco address),
 expected a reply, and did not pass is sent again as `repeat`
-back-to-back copies, up to `max_retries` times, stopping at the
+copies, up to `max_retries` times, stopping at the
 first that passes. Both numbers come from the `[retry]` table of
 `decoder-railcom.toml`; the defaults are one retry of three copies, and
 `max_retries = 0` turns retries off. The rule follows from what the

@@ -6,7 +6,7 @@
   "depth": "triage",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "The station keeps sending packets to the decoder's address (the drive setting), so that the 1,000 cutouts come within the runner's timeout; a variable not seen takes about 25 s. A run below the full layer reports the live-value columns as tbd, not no, for this reason.",
+  "notes": "The runner keeps sending speed packets to the decoder's address, each with an idle packet before it, so that the 1,000 cutouts come within the runner's timeout; a variable not seen takes about 25 s. A run below the full layer reports the live-value columns as tbd, not no, for this reason.",
   "steps": [
     {
       "id": "dyn-variables-lite-01",

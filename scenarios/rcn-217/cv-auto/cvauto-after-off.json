@@ -6,7 +6,7 @@
   "depth": "light",
   "status": "tentative",
   "decoder": "vehicle",
-  "notes": "CV-Auto is optional; the stream step shows whether the decoder offers it, and the watch after XF3 off needs that step to have passed. The station must keep addressing the decoder (the drive setting) so that it has channel 2 to send in. XF3 off is always sent. Readings for U-14: A, the stream stops after XF3 off; B, CV-Auto datagrams may still come.",
+  "notes": "CV-Auto is optional; the stream step shows whether the decoder offers it, and the watch after XF3 off needs that step to have passed. The decoder must be addressed again and again so that it has channel 2 to send in; the runner's speed packets, which fill each window, do that. XF3 off is always sent. Readings for U-14: A, the stream stops after XF3 off; B, CV-Auto datagrams may still come.",
   "steps": [
     {
       "id": "cvauto-after-off-01",

@@ -7,7 +7,7 @@
   "status": "firm",
   "slow": true,
   "decoder": "vehicle",
-  "notes": "One step, 5,000 cutouts, about a minute on the bench. The station keeps sending packets to the decoder's address (the runner's drive setting) so the window fills; the step counts only cutouts after packets to that address. Every such cutout must hold at least one datagram or an acknowledgement in channel 2 (RCN-217 3.1 and 4.1); one silent cutout fails the step and its position is in the detail line. The vectors file keeps all 5,000 cutouts. A full-layer run is the place for this; the triage scenario speed-dyn checks the same rule on two cutouts. CV28 bit 1 set (channel 2 on).",
+  "notes": "One step, 5,000 cutouts, about a minute on the bench. The runner keeps sending speed packets to the decoder's address, each with an idle packet before it, so the window fills; the step counts only cutouts after packets to that address. Every such cutout must hold at least one datagram or an acknowledgement in channel 2 (RCN-217 3.1 and 4.1); one silent cutout fails the step and its position is in the detail line. The vectors file keeps all 5,000 cutouts. A full-layer run is the place for this; the triage scenario speed-dyn checks the same rule on two cutouts. CV28 bit 1 set (channel 2 on).",
   "steps": [
     {
       "id": "reply-soak-01",

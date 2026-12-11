@@ -60,7 +60,7 @@ class Decoder:
 @dataclass(frozen=True)
 class Retry:
     """A CV read that drew no matching reply is sent again, as `repeat`
-    back-to-back copies, up to `max_retries` times. The step's verdict
+    copies (runner.send_copies), up to `max_retries` times. The step's verdict
     stays the one from the scenario's own send (scenario-format.md,
     "Retries")."""
 

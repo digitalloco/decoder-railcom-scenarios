@@ -439,6 +439,8 @@ resolved by what a decoder happens to do.
 | U-37 | RCN-218 4.2 | It is not said when changeflag F0 is worked out, nor that a flag may be set only by the events the table lists |
 | U-38 | RCN-218 7.1 | A decoder parked at address 0 keeps its state "apart from driving the motor"; that it no longer answers at its former address is a reading |
 | U-39 | RCN-217 4.2, 4.2.4; RCN-225 2 | RCN-217 Table 9 marks RailCom block bytes 0, 1, 128 and 129 mandatory, which only CV31 and CV32 or XPOM reach, but 4.2 says RCN-225 binds, and RCN-225 marks CV31 and CV32 optional |
+| U-40 | RCN-214 4; RCN-211 6 | An XPOM write is accepted only when sent twice "direkt hintereinander (back to back)". It is not said whether an idle packet may come between the two copies, as RCN-214 2.4 allows for a POM write. RCN-211 6 obliges a decoder to act on packets to its address only when they are at least 5 ms apart, which two copies with nothing between are not. NMRA S-9.2.1 2.3.7.4 says of the same command that the two packets need not be back to back on the track |
+| U-41 | RCN-218 3.3.2 | After a SELECT ReadBlock, "alle folgenden GET_DATA_CONT-Befehle sind lückenlos zu nutzen" (all following GET_DATA_CONT commands are to be used without gaps). It is not said whether this binds the decoder, which must answer every GET_DATA_CONT, or the station, which must send them with no other packet between. 3.3.2 and 3.4 forbid only an interruption by other protocols |
 
 ### Tentative scenarios
 
@@ -446,13 +448,13 @@ Each point above that a cutout stream can tell apart has a scenario
 with `status` tentative that records which reading a decoder
 follows (`scenario-format.md`, "Tentative scenarios"); no such step is
 anywhere else. The run summary prints them as "consistent with" a
-reading. Of the 39 points, 14 have such a scenario. The table says
+reading. Of the 41 points, 14 have such a scenario. The table says
 where each of the others stands. Five are editorial, so a decoder
 can show nothing. Five need a consist CV write, a decoder that sets
 particular bits, or an offline check. Two (U-25, U-26) are answered
 by the bytes of an existing vector. Of the points from U-27 on, nine
-are held by advisory steps in a firm scenario, and four (U-28,
-U-31, U-33, U-39) have no step of their own.
+are held by advisory steps in a firm scenario, and six (U-28,
+U-31, U-33, U-39, U-40, U-41) have no step of their own.
 
 | Id | Where it is told apart | Readings |
 | -- | ---------------------- | -------- |
@@ -495,6 +497,8 @@ U-31, U-33, U-39) have no step of their own.
 | U-37 | `dcca-changeflags`, `dcca-station-flag`, advisory | A: F0 at the LOGON_ASSIGN and no other flag without its event; B: otherwise |
 | U-38 | `dcca-park-address-zero`, advisory | A: silent at the former address; B: still answers there |
 | U-39 | none: the capture reads of CV31 and CV32 are advisory, and the block byte steps follow Table 9 | A: the block bytes are owed, so the pointer CVs are too; B: a decoder without CV31 and CV32 owes none of them |
+| U-40 | none: the harness puts an idle packet between the two copies of every XPOM write, so `xpom-write-benign` shows reading B only | A: nothing may come between the copies on the track; B: no other packet to the same decoder may come between, and an idle packet may |
+| U-41 | none: the harness sends each GET_DATA as its own step, so idle packets fall between them and the ReadBlock scenarios show reading A only | A: the decoder must answer every GET_DATA_CONT, and other DCC packets may come between; B: the station must send them back to back |
 
 U-07 matters to the scenarios today: `$CRC` is written into a packet
 by the scenario, so the scenario decides, and the first scenarios put

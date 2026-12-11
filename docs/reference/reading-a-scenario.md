@@ -90,7 +90,7 @@ No vectors file from a real decoder is published here yet.
 | Token | Meaning |
 | ----- | ------- |
 | `send.packet` | The DCC bytes to put on the rails, address first, in hex, without the XOR check byte; the driver or the station adds that byte |
-| `send.repeat` | How many back-to-back copies of the packet to send |
+| `send.repeat` | How many copies of the packet to send; an idle packet goes between two copies, except for DCC-A packets |
 | `expect.ch1`, `expect.ch2` | The pattern each channel of the cutout must match; a channel left out is not checked |
 | `$A`, `$E`, `$BRD`, ... | A value from the decoder profile or the run, filled in before the send; `$A` is one byte for a short address, two for a long one (`docs/reference/scenario-format.md`, "The $ parameters") |
 | `{SYM:id,data}` | One datagram with that 4-bit ID and 8-bit data; inside the braces `*` means any data |

@@ -6,7 +6,7 @@
   "depth": "light",
   "status": "firm",
   "decoder": "vehicle",
-  "notes": "CV-Auto is optional; ID13 capability bit 16 says whether it is offered. The station must keep addressing the decoder (the drive setting) so that it has channel 2 to send in. XF3 off is always sent at the end. RCN-217 Table 6 gives CV-Auto ID 12 and the 5.7 box draws it with ID 4 (U-02); both are accepted in the stream step and the vectors show which came. Whether the stream stops after XF3 off is tentative-cvauto-after-off (U-14).",
+  "notes": "CV-Auto is optional; ID13 capability bit 16 says whether it is offered. The decoder must be addressed again and again so that it has channel 2 to send in; the runner's speed packets, which fill each window, do that. XF3 off is always sent at the end. RCN-217 Table 6 gives CV-Auto ID 12 and the 5.7 box draws it with ID 4 (U-02); both are accepted in the stream step and the vectors show which came. Whether the stream stops after XF3 off is tentative-cvauto-after-off (U-14).",
   "steps": [
     {
       "id": "cv-auto-stream-01",

@@ -215,8 +215,12 @@ ERR SEND 18 TOOLONG
 ```
 
 The copies go out back to back: no other packet goes on the track
-between the first copy and the last, because a test of the rule that a
-write takes two copies depends on it. Each copy has a full preamble
+between the first copy and the last. A host uses a count above 1
+where packets may follow one another directly, as RCN-218 1.2 allows
+for DCC-A messages. Where a gap is wanted between two copies (RCN-211
+6 obliges a decoder to act on packets to its address only when they
+are at least 5 ms apart), the host sends one copy per `SEND` with an
+idle packet in a `SEND` of its own between. Each copy has a full preamble
 and is followed by a cutout. Commands are sent in the order received,
 and a command already in the queue when the one before it finishes
 follows it at once. A station puts a queued packet on the track within

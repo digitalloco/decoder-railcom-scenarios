@@ -6,7 +6,7 @@
   "depth": "light",
   "status": "tentative",
   "decoder": "vehicle",
-  "notes": "Reads CV8 three times; nothing is written. The second read expects no value in its own cutout and the watch after it looks for the value in the cutouts of the packets the station sends next, which the drive setting keeps coming. A decoder that answers in the first cutout every time gives reading A twice and no B; one that always answers late gives A absent and B.",
+  "notes": "Reads CV8 three times; nothing is written. The second read expects no value in its own cutout and the watch after it looks for the value in the cutouts of the speed packets that the runner sends next to fill the window. A decoder that answers in the first cutout every time gives reading A twice and no B; one that always answers late gives A absent and B.",
   "steps": [
     {
       "id": "pom-id0-late-01",
